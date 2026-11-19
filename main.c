@@ -15,6 +15,9 @@
  *  - GPIO 21 ---> 330 ohm resistor ---> VGA Red
  *  - GND     ---> VGA GND
  *  - GPIO 0/1 (UART0 TX/RX) ---> USB-serial adapter, 115200 baud
+ *  - GPIO 4/5/6/7 (SPI0 MISO/CS/SCK/MOSI) ---> MCP4822 DAC, channel A ---> speaker
+ *  - GPIO 2 <--- HX711 DT,  GPIO 3 ---> HX711 SCK  (load cell; optional --
+ *    the game runs fine without it, `force` just says "not detected")
  */
 
 #include "VGA/vga16_graphics_v3.h"
@@ -32,6 +35,9 @@
 #include "game.h"
 #include "input.h"
 #include "render.h"
+#include "slingshot/loadcell.h"
+#include "audio.h"
+#include "songs.h"
 
 // The buffer the VGA library wants us to draw into this frame (it swaps every frame).
 extern char *current_draw_buffer;
@@ -63,20 +69,43 @@ static void core1_main(void) {
 // ==================================================
 // === serial command thread
 // ==================================================
+// Commands handled outside input.c. Printed after input.c's help text
+// (a separate write, since one write is limited to pt_buffer_size).
+static const char extra_help[] =
+    "  stats               frame timing\r\n"
+    "  force / watch       load cell reading / live on-off\r\n"
+    "  tare / cal <grams>  zero / calibrate load cell\r\n";
+static const char audio_help[] =
+    "  music [on|off]      background music\r\n"
+    "  vol <0-100>         volume (music + effects)\r\n"
+    "  sfx <0-7>           test a sound effect\r\n";
+
 static PT_THREAD (protothread_serial(struct pt *pt))
 {
     PT_BEGIN(pt);
     PT_YIELD_usec(1000000);
 
     static char reply[pt_buffer_size];
+    sprintf(pt_serial_out_buffer, "\r\nSlingshot game\r\n");
+    serial_write;
     input_handle_line("help", reply, sizeof reply);
-    snprintf(pt_serial_out_buffer, pt_buffer_size, "\r\nSlingshot game\r\n%s  stats               frame timing\r\n", reply);
+    strcpy(pt_serial_out_buffer, reply);
+    serial_write;
+    strcpy(pt_serial_out_buffer, extra_help);
+    serial_write;
+    strcpy(pt_serial_out_buffer, audio_help);
     serial_write;
 
     while (1) {
         sprintf(pt_serial_out_buffer, "> ");
         serial_write;
         serial_read;
+        if (loadcell_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
+            audio_handle_line(pt_serial_in_buffer, reply, sizeof reply)) {
+            strcpy(pt_serial_out_buffer, reply);
+            serial_write;
+            continue;
+        }
         if (!strcmp(pt_serial_in_buffer, "stats")) {
             // worst-case times since the last time this was asked (a frame is 16667 us)
             snprintf(pt_serial_out_buffer, pt_buffer_size,
@@ -94,6 +123,25 @@ static PT_THREAD (protothread_serial(struct pt *pt))
             strcpy(pt_serial_out_buffer, reply);
             serial_write;
         }
+        if (!strncmp(reply, "commands:", 9)) {     // it was the help command
+            strcpy(pt_serial_out_buffer, extra_help);   // rest of the help list
+            serial_write;
+            strcpy(pt_serial_out_buffer, audio_help);
+            serial_write;
+        }
+    }
+    PT_END(pt);
+}
+
+// ==================================================
+// === load cell thread (checks for a new HX711 reading every 1 ms)
+// ==================================================
+static PT_THREAD (protothread_loadcell(struct pt *pt))
+{
+    PT_BEGIN(pt);
+    while (1) {
+        loadcell_poll();
+        PT_YIELD_usec(1000);
     }
     PT_END(pt);
 }
@@ -145,7 +193,10 @@ int main() {
 
     initVGA();
     input_init();
-    render_init();      // paints the scenery once (a fraction of a second)
+    loadcell_init();
+    audio_init();
+    music_play(&song_happy);
+    render_init();     // paints the scenery once (a fraction of a second)
     game_init();
 
     sem_init(&step_sem, 0, 1);
@@ -154,5 +205,6 @@ int main() {
 
     pt_add_thread(protothread_serial);
     pt_add_thread(protothread_game);
+    pt_add_thread(protothread_loadcell);
     pt_schedule_start;
 }

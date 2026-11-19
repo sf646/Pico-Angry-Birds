@@ -7,6 +7,7 @@
 #include "levels.h"
 #include "render.h"
 #include "fx.h"
+#include "audio.h"   // sfx_play() only -- no hardware calls in here
 
 #include <math.h>
 #include <string.h>
@@ -78,21 +79,50 @@ void game_init(void) {
     view = world;
 }
 
-// Turn what the physics reported into effects and points.
+// Impact sounds: at most one every HIT_SFX_GAP frames, so a pile settling
+// doesn't turn into a drum roll.
+#define HIT_SFX_GAP 4
+static unsigned last_hit_sfx_frame;
+
+// Turn what the physics reported into effects, sounds and points.
 static void handle_events(void) {
+    // A collapse can report many events in one frame; play at most one
+    // sound of each kind per frame.
+    bool pig_popped = false;
+    bool broke[MAT_COUNT] = {0};
+    float hardest_hit = 0.0f;
+
     for (int i = 0; i < world.event_count; i++) {
         const event_t *e = &world.events[i];
         fx_on_event(e);
         if (e->kind == EV_PIG_POP) {
             score += POINTS_PIG;
             fx_popup(e->x, e->y - 14, POINTS_PIG, 2);
+            pig_popped = true;
         } else if (e->kind == EV_BLOCK_BREAK) {
             int pts = e->mat == MAT_STONE ? POINTS_STONE : e->mat == MAT_ICE ? POINTS_ICE : POINTS_WOOD;
             score += pts;
             fx_popup(e->x, e->y - 8, pts, 1);
+            broke[e->mat] = true;
+        } else if (e->kind == EV_HIT && e->strength > hardest_hit) {
+            hardest_hit = e->strength;
         }
     }
     world_clear_events(&world);
+
+    if (pig_popped)       sfx_play(SFX_PIG_EXPLODE, 100);
+    if (broke[MAT_WOOD])  sfx_play(SFX_BREAK_WOOD, 85);
+    if (broke[MAT_ICE])   sfx_play(SFX_BREAK_ICE, 85);
+    if (broke[MAT_STONE]) sfx_play(SFX_BREAK_STONE, 90);
+
+    // Thud only if nothing broke this frame (the break sound already covers it).
+    bool anything_broke = pig_popped || broke[MAT_WOOD] || broke[MAT_ICE] || broke[MAT_STONE];
+    if (hardest_hit > 0.0f && !anything_broke && frame - last_hit_sfx_frame >= HIT_SFX_GAP) {
+        // strength starts at 4 (weakest reported hit); ~40 and up is full volume
+        int vol = 30 + (int)((hardest_hit - 4.0f) * 2.0f);
+        sfx_play(SFX_HIT, vol > 100 ? 100 : vol);
+        last_hit_sfx_frame = frame;
+    }
 }
 
 void game_begin_frame(const slingshot_input_t *in) {
@@ -119,6 +149,8 @@ void game_begin_frame(const slingshot_input_t *in) {
             fired_power = in->power;
             trail_count = 0;
             shots++;
+            sfx_play(SFX_THWANG, 80);
+            sfx_play(SFX_SCREECH, 90);
             set_state(STATE_FLYING);
         }
         break;
@@ -145,6 +177,7 @@ void game_begin_frame(const slingshot_input_t *in) {
         if (state_frames >= DONE_PAUSE_FRAMES) {
             if (b) {                           // bird vanishes in a puff of feathers
                 fx_bird_poof(b->x, b->y);
+                sfx_play(SFX_POOF, 80);
                 b->alive = false;
             }
             bird_idx = -1;

@@ -198,7 +198,12 @@ static void draw_pig(const obj_t *o, const mood_t *m) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d > 1.0f) { lx = dx / d * er * 0.42f; ly = dy / d * er * 0.42f; }
     }
-    if (hurt) gfx_disc_blend(wx(&t, ex, ey), wy(&t, ex, ey), er + 2.5f, MAGENTA, 8);   // black eye
+    if (hurt) {   // purple bruise around the (closed) right eye
+        float bx = wx(&t, ex, ey), by = wy(&t, ex, ey);
+        gfx_disc_blend(bx, by, er + 2.5f, DARK_BLUE, 6);   // soft dark edge fading into the green
+        gfx_disc(bx, by, er + 1.5f, DARK_BLUE);
+        gfx_disc_blend(bx, by, er + 1.5f, MAGENTA, 8);     // blue + magenta dots = deep purple
+    }
     for (int side = -1; side <= 1; side += 2) {
         float cx = wx(&t, side * ex, ey), cy = wy(&t, side * ex, ey);
         bool closed = m->blink || (hurt && side > 0);
@@ -494,7 +499,7 @@ static void draw_level_clear(const scene_t *s) {
     snprintf(buf, sizeof buf, "BIRDS USED %d", s->shots);
     gfx_text_outlined(SCREEN_W / 2 - gfx_text_width(buf, 1) / 2, y0 + 146, buf, 1, CYAN, OUTLINE);
     const char *hint = "type  reset  to play again";
-    if ((s->frame / 30) & 1) gfx_text(SCREEN_W / 2 - gfx_text_width(hint, 1) / 2, y0 + 166, hint, 1, WHITE);
+    gfx_text(SCREEN_W / 2 - gfx_text_width(hint, 1) / 2, y0 + 166, hint, 1, WHITE);
 }
 
 // ---------------------------------------------------------------------

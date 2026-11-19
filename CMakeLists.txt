@@ -39,6 +39,8 @@ pico_generate_pio_header(pico_angry_birds ${CMAKE_CURRENT_LIST_DIR}/VGA/rgb.pio)
 target_sources(pico_angry_birds PRIVATE
                main.c game.c input.c physics.c levels.c
                gfx.c background.c render.c fx.c
+               audio.c songs.c
+               slingshot/hx711.c slingshot/loadcell.c
                VGA/vga16_graphics_v3.c)
 
 # Bigger main stack; core 1 gets its own stack array in main.c.
@@ -56,6 +58,7 @@ target_link_libraries(  pico_angry_birds
                         pico_bootsel_via_double_reset
                         hardware_pio
                         hardware_dma
+                        hardware_spi
                         hardware_adc
                         hardware_irq
                         hardware_clocks
