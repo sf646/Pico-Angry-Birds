@@ -18,11 +18,11 @@ bool loadcell_handle_line(const char *line, char *reply, size_t reply_len);
 // true once both cells have answered and the start-up tare is done
 bool  loadcell_ready(void);
 
-// Pull strength 0.0 .. 1.0  (|cell1| + |cell2|, divided by LC_FULL_FORCE)
+// Pull strength 0.0 .. 1.0  (|cell1| + |cell2|, divided by FULL_FORCE in release.h)
 float loadcell_power(void);
 
-// Release detection (same rule as bird_game.c): pulled past LC_AIM_FORCE, then the
-// force fell below LC_RELEASE_DROP of its recent peak within LC_RELEASE_WINDOW_US.
+// Release detection (same rule as bird_game.c): pulled past AIM_FORCE, then the
+// force fell below RELEASE_DROP of its recent peak within RELEASE_WINDOW_US (release.h).
 // Returns true once per release, with the peak power from just before letting go.
 // Easing off slowly is not a release.
 bool  loadcell_take_release(float *power);
