@@ -1,12 +1,21 @@
 /**
  * Slingshot game -- main (Pico 2 / RP2350)
  *
- * Aim + power + fire over serial; one hardcoded level of blocks and pigs.
+ * One hardcoded level of blocks and pigs. Aim + power + fire come from the wireless
+ * slingshot, or sensors wired to this board, or serial commands (see input.c).
  *
- * Core 0: serial commands, game rules, drawing (one frame per VGA frame, 60 fps)
- * Core 1: physics (one world step per frame, running while core 0 draws)
+ * SAME .uf2 ON BOTH Pico 2 W BOARDS. Each board picks its job at power-up:
+ *   GP28 (pin 34) jumpered to GND -> SLINGSHOT board: sensors + motor, sends over Wi-Fi
+ *                                    (slingshot/sling_board.c -- wiring is listed there)
+ *   nothing on GP28               -> VGA board: makes the Wi-Fi network, runs the game (this file)
  *
- * HARDWARE CONNECTIONS
+ * VGA board:
+ *   Core 0: serial commands, game rules, drawing (one frame per VGA frame, 60 fps),
+ *           Wi-Fi in the background (interrupts)
+ *   Core 1: physics (one world step per frame, running while core 0 draws)
+ *   LED:    on = packets arriving from the slingshot
+ *
+ * VGA BOARD HARDWARE CONNECTIONS
  *  - GPIO 16 ---> VGA Hsync
  *  - GPIO 17 ---> VGA Vsync
  *  - GPIO 18 ---> 470 ohm resistor ---> VGA Green
@@ -20,6 +29,7 @@
  *    optional -- without them, power comes from the serial `power` command)
  *  - GPIO 8/9 (I2C0 SDA/SCL) <---> MPU6050  (aim; optional -- without it,
  *    the angle comes from the serial `angle` command)
+ *  - Leave GP28 unconnected. Don't use GP23, 24, 25, 29 (the Wi-Fi chip uses them).
  */
 
 #include "VGA/vga16_graphics_v3.h"
@@ -39,6 +49,8 @@
 #include "render.h"
 #include "slingshot/loadcell.h"
 #include "slingshot/imu.h"
+#include "slingshot/link.h"
+#include "wifi.h"
 #include "audio.h"
 #include "songs.h"
 
@@ -82,7 +94,8 @@ static const char extra_help[] =
 static const char audio_help[] =
     "  music [on|off]      background music\r\n"
     "  vol <0-100>         volume (music + effects)\r\n"
-    "  sfx <0-7>           test a sound effect\r\n";
+    "  sfx <0-7>           test a sound effect\r\n"
+    "  link                wireless slingshot status\r\n";
 
 static PT_THREAD (protothread_serial(struct pt *pt))
 {
@@ -104,7 +117,9 @@ static PT_THREAD (protothread_serial(struct pt *pt))
         sprintf(pt_serial_out_buffer, "> ");
         serial_write;
         serial_read;
-        if (loadcell_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
+        if (!strcmp(pt_serial_in_buffer, "tare")) wifi_rezero();   // also re-zero the wireless slingshot
+        if (wifi_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
+            loadcell_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
             imu_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
             audio_handle_line(pt_serial_in_buffer, reply, sizeof reply)) {
             strcpy(pt_serial_out_buffer, reply);
@@ -184,6 +199,7 @@ static PT_THREAD (protothread_game(struct pt *pt))
             // step on core 1. It runs while we draw.
             input_poll(&in);
             game_begin_frame(&in);
+            wifi_end_frame();               // vibration events -> slingshot
             step_done = false;
             sem_release(&step_sem);
         } else {
@@ -194,6 +210,7 @@ static PT_THREAD (protothread_game(struct pt *pt))
         uint32_t t1 = time_us_32();
 
         game_draw(fb);
+        wifi_draw_overlay(fb);              // link status / warnings on top
 
         uint32_t t2 = time_us_32();
         if (t1 - t0 > t_logic_max) t_logic_max = t1 - t0;
@@ -209,7 +226,15 @@ int main() {
     set_sys_clock_khz(150000, true);
     stdio_init_all();
 
+    // Which board am I? (read before touching any VGA / audio hardware)
+    gpio_init(ROLE_PIN);
+    gpio_set_dir(ROLE_PIN, GPIO_IN);
+    gpio_pull_up(ROLE_PIN);
+    sleep_ms(1);
+    if (gpio_get(ROLE_PIN) == 0) run_slingshot(core1_stack, sizeof core1_stack);   // never returns
+
     initVGA();
+    wifi_init();       // MUST come after initVGA: VGA grabs fixed PIO state machines, Wi-Fi takes what's left
     input_init();
     loadcell_init();
     imu_init();
