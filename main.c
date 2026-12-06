@@ -18,6 +18,8 @@
  *  - GPIO 4/5/6/7 (SPI0 MISO/CS/SCK/MOSI) ---> MCP4822 DAC, channel A ---> speaker
  *  - GPIO 2/3   <--- HX711 #1 DAT/SCK,  GPIO 14/15 <--- HX711 #2 DAT/SCK  (load cells;
  *    optional -- without them, power comes from the serial `power` command)
+ *  - GPIO 8/9 (I2C0 SDA/SCL) <---> MPU6050  (aim; optional -- without it,
+ *    the angle comes from the serial `angle` command)
  */
 
 #include "VGA/vga16_graphics_v3.h"
@@ -36,6 +38,7 @@
 #include "input.h"
 #include "render.h"
 #include "slingshot/loadcell.h"
+#include "slingshot/imu.h"
 #include "audio.h"
 #include "songs.h"
 
@@ -74,7 +77,8 @@ static void core1_main(void) {
 static const char extra_help[] =
     "  stats               frame timing\r\n"
     "  force / watch       load cells: one reading / live on-off\r\n"
-    "  tare                re-zero the load cells\r\n";
+    "  tare                re-zero the load cells\r\n"
+    "  imu / zero          aim angle reading / current tilt = 0 deg\r\n";
 static const char audio_help[] =
     "  music [on|off]      background music\r\n"
     "  vol <0-100>         volume (music + effects)\r\n"
@@ -101,6 +105,7 @@ static PT_THREAD (protothread_serial(struct pt *pt))
         serial_write;
         serial_read;
         if (loadcell_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
+            imu_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
             audio_handle_line(pt_serial_in_buffer, reply, sizeof reply)) {
             strcpy(pt_serial_out_buffer, reply);
             serial_write;
@@ -142,6 +147,19 @@ static PT_THREAD (protothread_loadcell(struct pt *pt))
     while (1) {
         loadcell_poll();
         PT_YIELD_usec(1000);
+    }
+    PT_END(pt);
+}
+
+// ==================================================
+// === IMU thread (~200 Hz; each read is ~0.4 ms of I2C, so not faster)
+// ==================================================
+static PT_THREAD (protothread_imu(struct pt *pt))
+{
+    PT_BEGIN(pt);
+    while (1) {
+        imu_poll();
+        PT_YIELD_usec(5000);
     }
     PT_END(pt);
 }
@@ -194,6 +212,7 @@ int main() {
     initVGA();
     input_init();
     loadcell_init();
+    imu_init();
     audio_init();
     music_play(&song_happy);
     render_init();     // paints the scenery once (a fraction of a second)
@@ -206,5 +225,6 @@ int main() {
     pt_add_thread(protothread_serial);
     pt_add_thread(protothread_game);
     pt_add_thread(protothread_loadcell);
+    pt_add_thread(protothread_imu);
     pt_schedule_start;
 }

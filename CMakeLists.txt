@@ -41,6 +41,7 @@ target_sources(pico_angry_birds PRIVATE
                gfx.c background.c render.c fx.c
                audio.c songs.c
                slingshot/hx711.c slingshot/loadcell.c
+               slingshot/imu.c slingshot/mpu6050.c
                VGA/vga16_graphics_v3.c)
 
 # Bigger main stack; core 1 gets its own stack array in main.c.
@@ -59,6 +60,7 @@ target_link_libraries(  pico_angry_birds
                         hardware_pio
                         hardware_dma
                         hardware_spi
+                        hardware_i2c
                         hardware_adc
                         hardware_irq
                         hardware_clocks

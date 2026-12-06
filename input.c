@@ -2,6 +2,12 @@
 #include "input.h"
 #include "game.h"
 #include "slingshot/loadcell.h"
+#include "slingshot/imu.h"
+
+// Aim from the IMU (same as bird_game.c)
+#define AIM_GAIN     1.0f    // aim degrees per degree of tilt (2.0 = only need to tilt half as far)
+#define AIM_SIGN     1.0f    // set to -1.0f if raising the band makes the aim go DOWN
+#define MAX_AIM_DEG 85.0f
 
 #include <stdio.h>
 #include <string.h>
@@ -19,8 +25,12 @@ void input_init(void) {
     s_reset     = false;
 }
 
+static float clampf(float v, float lo, float hi);
+
 void input_poll(slingshot_input_t *out) {
-    out->angle_deg = s_angle_deg;
+    // IMU connected -> tilt sets the aim. Otherwise the serial `angle` value.
+    out->angle_deg = imu_ready() ? clampf(AIM_SIGN * AIM_GAIN * imu_angle_deg(), ANGLE_MIN_DEG, MAX_AIM_DEG)
+                                 : s_angle_deg;
     // Load cells wired up and tared -> they set the power. Otherwise the serial `power` value.
     out->power     = loadcell_ready() ? loadcell_power() : s_power;
     out->fire      = s_fire;
@@ -57,7 +67,9 @@ void input_handle_line(const char *line, char *reply, size_t reply_len) {
             return;
         }
         s_angle_deg = clampf(value, ANGLE_MIN_DEG, ANGLE_MAX_DEG);
-        snprintf(reply, reply_len, "angle = %.0f deg\r\n", s_angle_deg);
+        snprintf(reply, reply_len, imu_ready()
+                     ? "angle = %.0f deg (ignored: the IMU sets the aim while connected)\r\n"
+                     : "angle = %.0f deg\r\n", s_angle_deg);
     }
     else if (!strcmp(cmd, "power") || !strcmp(cmd, "p")) {
         if (n < 2) {
