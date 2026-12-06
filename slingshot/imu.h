@@ -18,6 +18,12 @@ bool  imu_ready(void);
 // Tilt in degrees, relative to how the slingshot was held at power-up (or at the last `zero`).
 float imu_angle_deg(void);
 
+// true if the MPU6050 answered at start-up (even before the zero is done)
+bool  imu_found(void);
+
+// Accelerometer-only angle, same zero (debug only)
+float imu_accel_deg(void);
+
 // Serial commands: imu (one reading), zero (current tilt = 0 degrees).
 // Returns false if the line isn't an IMU command.
 bool imu_handle_line(const char *line, char *reply, size_t reply_len);

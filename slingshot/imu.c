@@ -40,6 +40,7 @@ static float comp_deg = 0;               // complementary filter output (smooth,
 static float zero_deg = 0;               // comp_deg that counts as 0 degrees
 static bool  zeroed = false;
 static uint32_t start_us, last_us;
+static bool  started = false;
 
 static int imu_who_am_i(void) {
     uint8_t reg = 0x75, val = 0;
@@ -87,13 +88,16 @@ void imu_init(void) {
     filt_ay = fix2float15(acceleration[1]);
     filt_az = fix2float15(acceleration[2]);
     accel_deg = comp_deg = atan2f(filt_az, filt_ay) * 180.0f / (float)M_PI;
-    start_us = last_us = time_us_32();
     imu_ok = true;
 }
 
 void imu_poll(void) {
     if (!imu_ok) return;
     uint32_t now = time_us_32();
+    if (!started) {              // the settle-then-zero timer starts at the first update
+        started = true;
+        start_us = last_us = now;
+    }
     float dt = (now - last_us) * 1e-6f;
     last_us = now;
     if (dt > MAX_DT_S) dt = MAX_DT_S;
@@ -123,6 +127,10 @@ void imu_poll(void) {
 bool imu_ready(void) { return imu_ok && zeroed; }
 
 float imu_angle_deg(void) { return comp_deg - zero_deg; }
+
+bool imu_found(void) { return imu_ok; }
+
+float imu_accel_deg(void) { return accel_deg - zero_deg; }
 
 bool imu_handle_line(const char *line, char *reply, size_t reply_len) {
     char cmd[16] = {0};
