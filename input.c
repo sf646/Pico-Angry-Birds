@@ -24,6 +24,13 @@ void input_poll(slingshot_input_t *out) {
     // Load cells wired up and tared -> they set the power. Otherwise the serial `power` value.
     out->power     = loadcell_ready() ? loadcell_power() : s_power;
     out->fire      = s_fire;
+    // Let go of the sling fast -> fire, with the power from just before letting go
+    // (by now the live power has already dropped back toward 0).
+    float release_power;
+    if (loadcell_take_release(&release_power)) {
+        out->fire  = true;
+        out->power = release_power;
+    }
     out->reset     = s_reset;
     s_fire  = false;  // one-shot
     s_reset = false;

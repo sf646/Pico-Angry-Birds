@@ -14,6 +14,9 @@
 //   force    one reading
 //   watch    live readings on/off (10 per second) -- use this to tune LC_FULL_FORCE
 //   tare     zero both cells again (nothing pulling on the sling)
+//
+// Firing: pull, then let go FAST -> the bird launches (loadcell_take_release).
+// Easing off slowly does nothing.
 #include "loadcell.h"
 #include "hx711.h"
 
@@ -28,6 +31,10 @@
 #define LC_TARE_SAMPLES  15         // ~1.5 s at 10 Hz
 #define LC_TIMEOUT_US    1000000    // no reading for this long = cell missing
 #define LC_WATCH_PERIOD_US 100000
+// release detection -- same numbers as bird_game.c
+#define LC_AIM_FORCE        0.06f    // above this fraction of LC_FULL_FORCE you are "pulling"
+#define LC_RELEASE_DROP     0.35f    // release = force falls below 35% of its recent peak...
+#define LC_RELEASE_WINDOW_US 300000  // ...within this much time (0.3 s). Slower than that = no launch.
 // ------------------------------------------
 
 typedef struct {
@@ -50,6 +57,16 @@ static cell_t cells[2] = {
 
 static bool watching;
 static uint32_t last_watch_us;
+
+// ---- release detection ----
+// Recent total-force samples, timestamped when they were read.
+typedef struct { uint32_t t; float f; } sample_t;
+#define HIST_N 16
+static sample_t hist[HIST_N];
+static int hist_head;
+static bool pulling;            // force went above LC_AIM_FORCE and hasn't been let go yet
+static bool release_pending;    // a release happened; waiting for input_poll to take it
+static float release_power;
 
 static bool cell_present(const cell_t *c) {
     return c->have_sample && (time_us_32() - c->last_us) < LC_TIMEOUT_US;
@@ -84,6 +101,50 @@ float loadcell_power(void) {
     return p > 1.0f ? 1.0f : p;
 }
 
+static void hist_push(uint32_t t, float f) {
+    hist_head = (hist_head + 1) % HIST_N;
+    hist[hist_head].t = t;
+    hist[hist_head].f = f;
+}
+
+// biggest force seen in the last LC_RELEASE_WINDOW_US
+static float hist_recent_peak(uint32_t now) {
+    float peak = 0.0f;
+    for (int i = 0; i < HIST_N; i++)
+        if (now - hist[i].t <= LC_RELEASE_WINDOW_US && hist[i].f > peak) peak = hist[i].f;
+    return peak;
+}
+
+// Called every time a new reading comes in.
+static void check_release(uint32_t now) {
+    if (!loadcell_ready()) { pulling = false; return; }
+    float power = loadcell_power();
+    hist_push(now, power);
+
+    if (!pulling) {
+        if (power > LC_AIM_FORCE) pulling = true;
+        return;
+    }
+    float peak = hist_recent_peak(now);
+    if (peak > LC_AIM_FORCE * 2 && power < peak * LC_RELEASE_DROP) {
+        // FAST drop -> launch with the strength from just before letting go
+        pulling = false;
+        release_pending = true;
+        release_power = peak;
+        printf("load cells: RELEASE, power %d%%\r\n", (int)(peak * 100.0f));
+    } else if (power < LC_AIM_FORCE) {
+        pulling = false;                 // eased off slowly: no launch
+        printf("load cells: eased off slowly, no launch\r\n");
+    }
+}
+
+bool loadcell_take_release(float *power) {
+    if (!release_pending) return false;
+    release_pending = false;
+    *power = release_power;
+    return true;
+}
+
 static void format_reading(char *buf, size_t len) {
     int n = 0;
     for (int i = 0; i < 2 && n < (int)len; i++) {
@@ -102,6 +163,7 @@ static void format_reading(char *buf, size_t len) {
 
 void loadcell_poll(void) {
     uint32_t now = time_us_32();
+    bool fresh = false;
 
     for (int i = 0; i < 2; i++) {
         cell_t *c = &cells[i];
@@ -119,7 +181,9 @@ void loadcell_poll(void) {
             }
         }
         c->latest = raw - c->offset;
+        fresh = true;
     }
+    if (fresh) check_release(now);
 
     if (watching && now - last_watch_us >= LC_WATCH_PERIOD_US) {
         char buf[160];
@@ -141,6 +205,7 @@ bool loadcell_handle_line(const char *line, char *reply, size_t reply_len) {
         snprintf(reply, reply_len, "watch %s\r\n", watching ? "on" : "off");
     } else if (!strcmp(cmd, "tare")) {
         start_tare();
+        pulling = release_pending = false;
         snprintf(reply, reply_len, "taring -- keep the sling unloaded for ~2 s...\r\n");
     } else {
         return false;

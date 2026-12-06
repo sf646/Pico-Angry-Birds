@@ -21,4 +21,10 @@ bool  loadcell_ready(void);
 // Pull strength 0.0 .. 1.0  (|cell1| + |cell2|, divided by LC_FULL_FORCE)
 float loadcell_power(void);
 
+// Release detection (same rule as bird_game.c): pulled past LC_AIM_FORCE, then the
+// force fell below LC_RELEASE_DROP of its recent peak within LC_RELEASE_WINDOW_US.
+// Returns true once per release, with the peak power from just before letting go.
+// Easing off slowly is not a release.
+bool  loadcell_take_release(float *power);
+
 #endif
