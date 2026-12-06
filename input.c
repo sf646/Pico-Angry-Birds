@@ -1,6 +1,7 @@
 // input.c -- serial-command implementation of the slingshot input
 #include "input.h"
 #include "game.h"
+#include "slingshot/loadcell.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +21,8 @@ void input_init(void) {
 
 void input_poll(slingshot_input_t *out) {
     out->angle_deg = s_angle_deg;
-    out->power     = s_power;
+    // Load cells wired up and tared -> they set the power. Otherwise the serial `power` value.
+    out->power     = loadcell_ready() ? loadcell_power() : s_power;
     out->fire      = s_fire;
     out->reset     = s_reset;
     s_fire  = false;  // one-shot
@@ -56,7 +58,9 @@ void input_handle_line(const char *line, char *reply, size_t reply_len) {
             return;
         }
         s_power = clampf(value, 0.0f, 100.0f) / 100.0f;
-        snprintf(reply, reply_len, "power = %.0f%%\r\n", s_power * 100.0f);
+        snprintf(reply, reply_len, loadcell_ready()
+                     ? "power = %.0f%% (ignored: the load cells set the power while connected)\r\n"
+                     : "power = %.0f%%\r\n", s_power * 100.0f);
     }
     else if (!strcmp(cmd, "fire") || !strcmp(cmd, "f")) {
         s_fire = true;

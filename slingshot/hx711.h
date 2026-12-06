@@ -1,5 +1,6 @@
 // Minimal HX711 load-cell amplifier driver (bit-banged, channel A, gain 128).
-// One hx711_t per amplifier board; adding a second board = a second hx711_t.
+// Same read routine as the tested slingshot.c / hx711_test.c.
+// One hx711_t per amplifier board.
 #ifndef HX711_H
 #define HX711_H
 
@@ -7,25 +8,16 @@
 #include <stdint.h>
 
 typedef struct {
-    unsigned int dout_pin;  // HX711 DOUT (DT)  -> Pico input
-    unsigned int sck_pin;   // HX711 PD_SCK (SCK) <- Pico output
-    int32_t offset;         // raw reading with no load (set by hx711_tare)
-    float scale;            // counts per gram (0 = uncalibrated)
+    unsigned int dat;   // HX711 DAT (DOUT) -> Pico input
+    unsigned int sck;   // HX711 SCK        <- Pico output
 } hx711_t;
 
-void hx711_init(hx711_t *h, unsigned int dout_pin, unsigned int sck_pin);
+void hx711_init(hx711_t *hx, unsigned int dat_pin, unsigned int sck_pin);
 
-// True when a new conversion is waiting (DOUT pulled low by the HX711).
-bool hx711_is_ready(const hx711_t *h);
+// True when a new reading is waiting (DAT pulled low by the HX711, ~10x per second).
+bool hx711_ready(const hx711_t *hx);
 
-// Wait up to timeout_ms for a conversion, then read it. Returns false on timeout
-// (board missing, unpowered or miswired).
-bool hx711_read_raw(const hx711_t *h, int32_t *out, uint32_t timeout_ms);
-
-// Average `samples` readings. Returns false if any read times out.
-bool hx711_read_average(const hx711_t *h, int samples, int32_t *out);
-
-// Average `samples` readings and store the result as the zero offset.
-bool hx711_tare(hx711_t *h, int samples);
+// Read one 24-bit sample. Only call when hx711_ready() is true. Takes ~50 us.
+int32_t hx711_read(const hx711_t *hx);
 
 #endif

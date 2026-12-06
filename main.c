@@ -16,8 +16,8 @@
  *  - GND     ---> VGA GND
  *  - GPIO 0/1 (UART0 TX/RX) ---> USB-serial adapter, 115200 baud
  *  - GPIO 4/5/6/7 (SPI0 MISO/CS/SCK/MOSI) ---> MCP4822 DAC, channel A ---> speaker
- *  - GPIO 2 <--- HX711 DT,  GPIO 3 ---> HX711 SCK  (load cell; optional --
- *    the game runs fine without it, `force` just says "not detected")
+ *  - GPIO 2/3   <--- HX711 #1 DAT/SCK,  GPIO 14/15 <--- HX711 #2 DAT/SCK  (load cells;
+ *    optional -- without them, power comes from the serial `power` command)
  */
 
 #include "VGA/vga16_graphics_v3.h"
@@ -73,8 +73,8 @@ static void core1_main(void) {
 // (a separate write, since one write is limited to pt_buffer_size).
 static const char extra_help[] =
     "  stats               frame timing\r\n"
-    "  force / watch       load cell reading / live on-off\r\n"
-    "  tare / cal <grams>  zero / calibrate load cell\r\n";
+    "  force / watch       load cells: one reading / live on-off\r\n"
+    "  tare                re-zero the load cells\r\n";
 static const char audio_help[] =
     "  music [on|off]      background music\r\n"
     "  vol <0-100>         volume (music + effects)\r\n"
