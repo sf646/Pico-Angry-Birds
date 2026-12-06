@@ -42,12 +42,24 @@ target_sources(pico_angry_birds PRIVATE
                audio.c songs.c
                slingshot/hx711.c slingshot/loadcell.c
                slingshot/imu.c slingshot/mpu6050.c
+               slingshot/release.c slingshot/sling_board.c
+               wifi.c
                VGA/vga16_graphics_v3.c)
+
+# lwipopts.h lives in the project folder
+target_include_directories(pico_angry_birds PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
 # Bigger main stack; core 1 gets its own stack array in main.c.
 # -fno-math-errno lets the compiler use the FPU's sqrt/rounding instructions directly.
-target_compile_definitions(pico_angry_birds PRIVATE PICO_STACK_SIZE=0x1000 PICO_CORE1_STACK_SIZE=0)
+# The CYW43 lines: fixed IP for the slingshot board when it joins the VGA board's network (no DHCP).
+target_compile_definitions(pico_angry_birds PRIVATE PICO_STACK_SIZE=0x1000 PICO_CORE1_STACK_SIZE=0
+    "CYW43_DEFAULT_IP_STA_ADDRESS=LWIP_MAKEU32(192,168,4,2)"
+    "CYW43_DEFAULT_IP_STA_GATEWAY=LWIP_MAKEU32(192,168,4,1)")
 target_compile_options(pico_angry_birds PRIVATE -fno-math-errno)
+
+# printf goes to BOTH the UART (VGA board's serial adapter) and USB (the slingshot board's own port)
+pico_enable_stdio_uart(pico_angry_birds 1)
+pico_enable_stdio_usb(pico_angry_birds 1)
 
 # must match with executable name
 target_link_libraries(  pico_angry_birds
@@ -64,7 +76,9 @@ target_link_libraries(  pico_angry_birds
                         hardware_adc
                         hardware_irq
                         hardware_clocks
-                        hardware_pll)
+                        hardware_pll
+                        hardware_pwm
+                        pico_cyw43_arch_lwip_threadsafe_background)
 
 # must match with executable name
 pico_add_extra_outputs(pico_angry_birds)
