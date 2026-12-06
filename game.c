@@ -8,6 +8,7 @@
 #include "render.h"
 #include "fx.h"
 #include "audio.h"   // sfx_play() only -- no hardware calls in here
+#include "wifi.h"    // haptic_event() only: buzz the wireless slingshot
 
 #include <math.h>
 #include <string.h>
@@ -43,6 +44,7 @@ static unsigned frame;          // frames since power-on
 static int   state_frames;      // frames spent in the current state
 static int   bird_idx;          // index of the bird in world.objs, -1 if none
 static int   bird_still;        // frames the bird has been (nearly) motionless
+static bool  bird_hit;          // the bird has hit something on this shot (for the buzz)
 static float fired_power;       // power of the current shot (for the band recoil)
 static short trail[TRAIL_MAX][2], ghost[TRAIL_MAX][2];
 static int   trail_count, ghost_count;
@@ -110,7 +112,7 @@ static void handle_events(void) {
     }
     world_clear_events(&world);
 
-    if (pig_popped)       sfx_play(SFX_PIG_EXPLODE, 100);
+    if (pig_popped)     { sfx_play(SFX_PIG_EXPLODE, 100); haptic_event(VIBE_PIG); }
     if (broke[MAT_WOOD])  sfx_play(SFX_BREAK_WOOD, 85);
     if (broke[MAT_ICE])   sfx_play(SFX_BREAK_ICE, 85);
     if (broke[MAT_STONE]) sfx_play(SFX_BREAK_STONE, 90);
@@ -151,6 +153,8 @@ void game_begin_frame(const slingshot_input_t *in) {
             shots++;
             sfx_play(SFX_THWANG, 80);
             sfx_play(SFX_SCREECH, 90);
+            haptic_event(VIBE_LAUNCH);
+            bird_hit = false;
             set_state(STATE_FLYING);
         }
         break;
@@ -159,6 +163,10 @@ void game_begin_frame(const slingshot_input_t *in) {
         if (!b) {                              // flew off the side of the screen
             set_state(STATE_DONE);
             break;
+        }
+        if (b->touched && !bird_hit) {         // first impact: thud in the slingshot
+            bird_hit = true;
+            haptic_event(VIBE_LAND);
         }
         // trail dots until the bird first hits something
         if (state_frames % TRAIL_EVERY == 0 && trail_count < TRAIL_MAX && !b->touched) {
@@ -184,6 +192,7 @@ void game_begin_frame(const slingshot_input_t *in) {
             memcpy(ghost, trail, sizeof ghost);    // keep this shot's path as an aiming guide
             ghost_count = trail_count;
             trail_count = 0;
+            haptic_event(VIBE_RELOAD);         // new bird in the pouch
             set_state(STATE_AIMING);
         }
         break;
@@ -193,6 +202,7 @@ void game_begin_frame(const slingshot_input_t *in) {
     if (world_pigs_alive(&world) == 0) {
         if (clear_frames < 0) {
             clear_frames = 0;
+            haptic_event(VIBE_BEST);           // level cleared: celebration buzz
             stars = shots <= STARS_3_MAX_SHOTS ? 3 : shots <= STARS_2_MAX_SHOTS ? 2 : 1;
         } else {
             clear_frames++;
@@ -202,6 +212,10 @@ void game_begin_frame(const slingshot_input_t *in) {
 
     fx_update();
     view = world;          // snapshot for the renderer
+}
+
+bool game_is_aiming(void) {
+    return state == STATE_AIMING;
 }
 
 void game_physics(void) {

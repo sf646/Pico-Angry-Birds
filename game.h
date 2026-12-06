@@ -45,4 +45,7 @@ void game_begin_frame(const slingshot_input_t *in);
 void game_physics(void);
 void game_draw(char *framebuffer);
 
+// true while a bird is waiting in the pouch (the next fire will launch it)
+bool game_is_aiming(void);
+
 #endif
