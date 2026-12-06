@@ -1,10 +1,15 @@
-// input.c -- serial-command implementation of the slingshot input
+// input.c -- where aim / power / fire come from. Best source first:
+//   1. the wireless slingshot (wifi.c), while it's connected
+//   2. load cells / IMU wired straight to this board (loadcell.c, imu.c), if plugged in
+//   3. serial commands (angle / power / fire), always available
+// The serial `fire` and `reset` commands work no matter which source is active.
 #include "input.h"
 #include "game.h"
+#include "wifi.h"
 #include "slingshot/loadcell.h"
 #include "slingshot/imu.h"
 
-// Aim from the IMU (same as bird_game.c)
+// Aim from the IMU (same as bird_game.c) -- used for the wireless and the wired IMU
 #define AIM_GAIN     1.0f    // aim degrees per degree of tilt (2.0 = only need to tilt half as far)
 #define AIM_SIGN     1.0f    // set to -1.0f if raising the band makes the aim go DOWN
 #define MAX_AIM_DEG 85.0f
@@ -27,19 +32,31 @@ void input_init(void) {
 
 static float clampf(float v, float lo, float hi);
 
+static float tilt_to_aim(float tilt_deg) {
+    return clampf(AIM_SIGN * AIM_GAIN * tilt_deg, ANGLE_MIN_DEG, MAX_AIM_DEG);
+}
+
 void input_poll(slingshot_input_t *out) {
-    // IMU connected -> tilt sets the aim. Otherwise the serial `angle` value.
-    out->angle_deg = imu_ready() ? clampf(AIM_SIGN * AIM_GAIN * imu_angle_deg(), ANGLE_MIN_DEG, MAX_AIM_DEG)
-                                 : s_angle_deg;
-    // Load cells wired up and tared -> they set the power. Otherwise the serial `power` value.
-    out->power     = loadcell_ready() ? loadcell_power() : s_power;
-    out->fire      = s_fire;
-    // Let go of the sling fast -> fire, with the power from just before letting go
-    // (by now the live power has already dropped back toward 0).
-    float release_power;
-    if (loadcell_take_release(&release_power)) {
-        out->fire  = true;
-        out->power = release_power;
+    remote_input_t r;
+    wifi_poll(&r, game_is_aiming());
+
+    // Always take the wired release, so an old one can't fire later when the Wi-Fi drops.
+    float wired_release_power;
+    bool wired_release = loadcell_take_release(&wired_release_power);
+
+    out->fire = s_fire;
+    if (r.linked) {
+        // 1. wireless slingshot
+        out->power     = r.power;
+        out->angle_deg = r.imu_ok ? tilt_to_aim(r.angle_deg) : s_angle_deg;
+        if (r.fire) { out->fire = true; out->power = r.fire_power; }
+    } else {
+        // 2./3. wired sensors if they're plugged in, otherwise the serial values
+        out->angle_deg = imu_ready() ? tilt_to_aim(imu_angle_deg()) : s_angle_deg;
+        out->power     = loadcell_ready() ? loadcell_power() : s_power;
+        // Let go of the sling fast -> fire, with the power from just before letting go
+        // (by now the live power has already dropped back toward 0).
+        if (wired_release) { out->fire = true; out->power = wired_release_power; }
     }
     out->reset     = s_reset;
     s_fire  = false;  // one-shot
