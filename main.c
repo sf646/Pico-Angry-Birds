@@ -2,7 +2,7 @@
  * Slingshot game -- main (Pico 2 / RP2350)
  *
  * One hardcoded level of blocks and pigs. Aim + power + fire come from the wireless
- * slingshot, or sensors wired to this board, or serial commands (see input.c).
+ * slingshot, or from serial commands (see input.c).
  *
  * SAME .uf2 ON BOTH Pico 2 W BOARDS. Each board picks its job at power-up:
  *   GP28 (pin 34) jumpered to GND -> SLINGSHOT board: sensors + motor, sends over Wi-Fi
@@ -25,10 +25,6 @@
  *  - GND     ---> VGA GND
  *  - GPIO 0/1 (UART0 TX/RX) ---> USB-serial adapter, 115200 baud
  *  - GPIO 4/5/6/7 (SPI0 MISO/CS/SCK/MOSI) ---> MCP4822 DAC, channel A ---> speaker
- *  - GPIO 2/3   <--- HX711 #1 DAT/SCK,  GPIO 14/15 <--- HX711 #2 DAT/SCK  (load cells;
- *    optional -- without them, power comes from the serial `power` command)
- *  - GPIO 26/27 (I2C1 SDA/SCL) <---> MPU6050  (aim; optional -- without it,
- *    the angle comes from the serial `angle` command)
  *  - Leave GP28 unconnected. Don't use GP23, 24, 25, 29 (the Wi-Fi chip uses them).
  */
 
@@ -47,8 +43,6 @@
 #include "game.h"
 #include "input.h"
 #include "render.h"
-#include "slingshot/loadcell.h"
-#include "slingshot/imu.h"
 #include "slingshot/link.h"
 #include "wifi.h"
 #include "audio.h"
@@ -88,9 +82,7 @@ static void core1_main(void) {
 // (a separate write, since one write is limited to pt_buffer_size).
 static const char extra_help[] =
     "  stats               frame timing\r\n"
-    "  force / watch       load cells: one reading / live on-off\r\n"
-    "  tare                re-zero the load cells\r\n"
-    "  imu / zero          aim angle reading / current tilt = 0 deg\r\n";
+    "  tare                re-zero the slingshot's load cells\r\n";
 static const char audio_help[] =
     "  music [on|off]      background music\r\n"
     "  vol <0-100>         volume (music + effects)\r\n"
@@ -117,10 +109,8 @@ static PT_THREAD (protothread_serial(struct pt *pt))
         sprintf(pt_serial_out_buffer, "> ");
         serial_write;
         serial_read;
-        if (!strcmp(pt_serial_in_buffer, "tare")) wifi_rezero();   // also re-zero the wireless slingshot
+        if (!strcmp(pt_serial_in_buffer, "tare")) { wifi_rezero(); continue; }
         if (wifi_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
-            loadcell_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
-            imu_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
             audio_handle_line(pt_serial_in_buffer, reply, sizeof reply)) {
             strcpy(pt_serial_out_buffer, reply);
             serial_write;
@@ -149,32 +139,6 @@ static PT_THREAD (protothread_serial(struct pt *pt))
             strcpy(pt_serial_out_buffer, audio_help);
             serial_write;
         }
-    }
-    PT_END(pt);
-}
-
-// ==================================================
-// === load cell thread (checks for a new HX711 reading every 1 ms)
-// ==================================================
-static PT_THREAD (protothread_loadcell(struct pt *pt))
-{
-    PT_BEGIN(pt);
-    while (1) {
-        loadcell_poll();
-        PT_YIELD_usec(1000);
-    }
-    PT_END(pt);
-}
-
-// ==================================================
-// === IMU thread (~200 Hz; each read is ~0.4 ms of I2C, so not faster)
-// ==================================================
-static PT_THREAD (protothread_imu(struct pt *pt))
-{
-    PT_BEGIN(pt);
-    while (1) {
-        imu_poll();
-        PT_YIELD_usec(5000);
     }
     PT_END(pt);
 }
@@ -236,8 +200,6 @@ int main() {
     initVGA();
     wifi_init();       // MUST come after initVGA: VGA grabs fixed PIO state machines, Wi-Fi takes what's left
     input_init();
-    loadcell_init();
-    imu_init();
     audio_init();
     music_play(&song_happy);
     render_init();     // paints the scenery once (a fraction of a second)
@@ -249,7 +211,5 @@ int main() {
 
     pt_add_thread(protothread_serial);
     pt_add_thread(protothread_game);
-    pt_add_thread(protothread_loadcell);
-    pt_add_thread(protothread_imu);
     pt_schedule_start;
 }

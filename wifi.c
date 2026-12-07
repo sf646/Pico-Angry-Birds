@@ -17,9 +17,6 @@
 
 // ============================ TUNING ============================
 #define LINK_TIMEOUT_US  300000    // no packet for this long = slingshot disconnected
-#define VIBE_TENSION_MIN 0         // motor % rumble when you just start pulling...
-#define VIBE_TENSION_MAX 0         // ...rising to this at full power. 0 and 0 = OFF (too much current).
-                                   // To bring it back, try e.g. 35 and 80.
 // If the load cells drift (power not ~0 with nobody touching it): type `tare` on serial,
 // or power-cycle the slingshot board (it re-tares at power-up).
 // =================================================================
@@ -60,7 +57,6 @@ static int32_t  off1, off2;             // extra re-zero offsets, on top of the 
 static uint32_t last_sample_seq, last_pkt_seq;
 static release_t rel;
 static float    power;
-static bool     aiming;
 
 // link health
 static int      pkt_rate, link_drops;
@@ -96,7 +92,7 @@ static float force_now(void) {
 }
 
 void wifi_rezero(void) {
-    if (!linked) return;
+    if (!linked) { printf("slingshot not connected\r\n"); return; }
     off1 = pkt.cell1;
     off2 = pkt.cell2;
     release_reset(&rel);
@@ -105,7 +101,6 @@ void wifi_rezero(void) {
 
 void wifi_poll(remote_input_t *out, bool game_aiming) {
     memset(out, 0, sizeof *out);
-    aiming = game_aiming;
     if (!wifi_ok) return;
 
     uint64_t now = time_us_64();
@@ -196,10 +191,7 @@ void wifi_end_frame(void) {
         vibe_event_seq++;
         pending_event = VIBE_NONE;
     }
-    int tension = (aiming && rel.pulling)
-        ? (int)(VIBE_TENSION_MIN + power * (VIBE_TENSION_MAX - VIBE_TENSION_MIN)) : 0;
-    vibe_packet_t v = { .magic = VIBE_MAGIC, .tension = (uint8_t)tension,
-                        .event = vibe_event_id, .event_seq = vibe_event_seq };
+    vibe_packet_t v = { .magic = VIBE_MAGIC, .event = vibe_event_id, .event_seq = vibe_event_seq };
     cyw43_arch_lwip_begin();
     struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, sizeof v, PBUF_RAM);
     if (p) {

@@ -40,7 +40,7 @@
 #define SEND_PERIOD_US  10000    // 100 packets per second
 #define TARE_SAMPLES    15       // ~1.5 s at 10 Hz
 #define VIBE_PIN        12       // GP12 (physical pin 16) -> 470 ohm -> 2N3904 base
-#define VIBE_TIMEOUT_US 300000   // no vibe packet for this long = stop the tension rumble
+#define VIBE_TIMEOUT_US 300000   // no vibe packet for this long = VGA board gone
 #define MOTOR_MAX       100      // strongest the motor ever goes, %. 0 = motor off.
                                  // 100 = full strength. Try ~50 if full strength makes the board drop out.
 
@@ -96,14 +96,14 @@ static void vibe_play(const vibe_step_t *pat, uint64_t now) {
     vibe_step_end = now + pat[0].ms * 1000ull;
 }
 
-// Call often (every 10 ms). A playing pattern wins; otherwise the continuous tension rumble.
-static void vibe_update(uint64_t now, int tension) {
+// Call often (every 10 ms): steps through the playing pattern, motor off when there's none.
+static void vibe_update(uint64_t now) {
     while (vibe_pat && now >= vibe_step_end) {
         vibe_idx++;
         if (vibe_pat[vibe_idx].ms == 0) vibe_pat = NULL;              // pattern finished
         else vibe_step_end += vibe_pat[vibe_idx].ms * 1000ull;
     }
-    motor_set(vibe_pat ? vibe_pat[vibe_idx].level : tension);
+    motor_set(vibe_pat ? vibe_pat[vibe_idx].level : 0);
 }
 
 // Vibe packets from the VGA board arrive here (interrupt). Just store the latest one.
@@ -297,7 +297,7 @@ void run_slingshot(uint32_t *core1_stack, size_t core1_stack_bytes) {
             }
         }
 
-        // ---- vibration: play new events from the VGA board, otherwise the tension rumble ----
+        // ---- vibration: play new events from the VGA board ----
         uint32_t irq = save_and_disable_interrupts();  // copy the latest vibe packet in one piece
         vibe_packet_t v = rx_vibe;
         uint32_t vcount = rx_vibe_count;
@@ -313,7 +313,7 @@ void run_slingshot(uint32_t *core1_stack, size_t core1_stack_bytes) {
             last_event_seq = v.event_seq;
             if (v.event < VIBE_COUNT) vibe_play(event_patterns[v.event], now);
         }
-        vibe_update(now, vibe_alive ? v.tension : 0);
+        vibe_update(now);
 
         // ---- build + send the packet ----
         snapshot_t snap = get_snapshot();

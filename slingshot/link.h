@@ -56,10 +56,9 @@ enum {
 // packet can't lose a buzz: the slingshot plays it once, when event_seq changes.
 typedef struct {
     uint32_t magic;      // VIBE_MAGIC
-    uint8_t  tension;    // 0-100 % continuous rumble (while pulling back)
     uint8_t  event;      // VIBE_* of the most recent event
     uint8_t  event_seq;  // bumps by 1 for every new event
-    uint8_t  unused;
+    uint8_t  unused[2];
 } vibe_packet_t;
 
 #define VIBE_MAGIC 0xB1DB1D02u

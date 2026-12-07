@@ -3,7 +3,7 @@
 // Pulled past AIM_FORCE, then the force fell below RELEASE_DROP of its recent peak within
 // RELEASE_WINDOW_US -> FIRE, with that peak as the power. Easing off slowly -> FIZZLE (no launch).
 //
-// Used by both the wired load cells (loadcell.c) and the Wi-Fi slingshot (wifi.c).
+// Used by wifi.c on the VGA board.
 // Timestamps are whatever clock took the samples (the slingshot board's own clock over Wi-Fi,
 // so radio delays can't fake or hide a fast release).
 #ifndef RELEASE_H
