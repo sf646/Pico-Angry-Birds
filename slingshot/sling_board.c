@@ -6,7 +6,7 @@
 // WIRING
 //   Load cell 1:  DAT -> GP2  (pin 4)    SCK -> GP3  (pin 5)
 //   Load cell 2:  DAT -> GP14 (pin 19)   SCK -> GP15 (pin 20)
-//   MPU6050:      SDA -> GP8  (pin 11)   SCL -> GP9  (pin 12)
+//   MPU6050:      SDA -> GP26 (pin 31)   SCL -> GP27 (pin 32)
 //   Role jumper:  GP28 (pin 34) -> GND (pin 33)
 //   All sensor boards VCC -> 3V3(OUT) (pin 36), GND -> GND
 //   Vibration motor: GP12 (pin 16) -> 470 ohm -> 2N3904 base; emitter -> GND; collector -> motor blue;

@@ -27,7 +27,7 @@
  *  - GPIO 4/5/6/7 (SPI0 MISO/CS/SCK/MOSI) ---> MCP4822 DAC, channel A ---> speaker
  *  - GPIO 2/3   <--- HX711 #1 DAT/SCK,  GPIO 14/15 <--- HX711 #2 DAT/SCK  (load cells;
  *    optional -- without them, power comes from the serial `power` command)
- *  - GPIO 8/9 (I2C0 SDA/SCL) <---> MPU6050  (aim; optional -- without it,
+ *  - GPIO 26/27 (I2C1 SDA/SCL) <---> MPU6050  (aim; optional -- without it,
  *    the angle comes from the serial `angle` command)
  *  - Leave GP28 unconnected. Don't use GP23, 24, 25, 29 (the Wi-Fi chip uses them).
  */

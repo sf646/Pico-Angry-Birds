@@ -1,7 +1,7 @@
 // imu.c -- MPU6050 complementary filter, copied from the tested slingshot.c.
 //
 // Wiring:
-//   MPU6050:  SDA -> GP8 (pin 11)   SCL -> GP9 (pin 12)   VCC -> 3V3(OUT) (pin 36)   GND -> GND
+//   MPU6050:  SDA -> GP26 (pin 31)  SCL -> GP27 (pin 32)   VCC -> 3V3(OUT) (pin 36)   GND -> GND
 //
 // At power-up: hold the slingshot how you want a flat (0 degree) shot for ~1 s.
 //
@@ -79,7 +79,7 @@ void imu_init(void) {
         if (id < 0) sleep_ms(50);
     }
     if (id < 0) {
-        printf("IMU: NO RESPONSE - check SDA->GP8 (pin 11), SCL->GP9 (pin 12), 3V3, GND\r\n");
+        printf("IMU: NO RESPONSE - check SDA->GP26 (pin 31), SCL->GP27 (pin 32), 3V3, GND\r\n");
         return;
     }
     printf("IMU: ok (WHO_AM_I = 0x%02X)\r\n", id);

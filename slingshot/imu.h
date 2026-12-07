@@ -1,4 +1,4 @@
-// imu.h -- slingshot aim angle from an MPU6050 (I2C0: SDA GP8, SCL GP9), wired to this Pico.
+// imu.h -- slingshot aim angle from an MPU6050 (I2C1: SDA GP26, SCL GP27), wired to this Pico.
 // Never blocks the game: if the IMU isn't connected, imu_ready() just stays false.
 #ifndef IMU_H
 #define IMU_H

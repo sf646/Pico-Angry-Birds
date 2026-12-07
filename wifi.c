@@ -239,7 +239,7 @@ void wifi_draw_overlay(char *framebuffer) {
     }
     if (linked) {
         int y = 100;
-        if (!pkt.imu_ok)   { text_centered(y, "IMU NOT FOUND on slingshot board - check SDA GP8 / SCL GP9, then reset it", 1, RED); y += 12; }
+        if (!pkt.imu_ok)   { text_centered(y, "IMU NOT FOUND on slingshot board - check SDA GP26 / SCL GP27, then reset it", 1, RED); y += 12; }
         if (!pkt.cell1_ok) { text_centered(y, "LOAD CELL 1 NOT FOUND - check DAT GP2 / SCK GP3", 1, RED); y += 12; }
         if (!pkt.cell2_ok) { text_centered(y, "LOAD CELL 2 NOT FOUND - check DAT GP14 / SCK GP15", 1, RED); }
     }
