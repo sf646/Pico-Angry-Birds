@@ -4,10 +4,6 @@
 //   MPU6050:  SDA -> GP26 (pin 31)  SCL -> GP27 (pin 32)   VCC -> 3V3(OUT) (pin 36)   GND -> GND
 //
 // At power-up: hold the slingshot how you want a flat (0 degree) shot for ~1 s.
-//
-// One difference from slingshot.c: there, a whole core ran the filter at 1 kHz. Here core 0
-// also runs the game and draws, and each IMU read is ~0.4 ms of I2C, so it runs at ~200 Hz.
-// The filter uses the real time between updates, so it behaves the same as at 1 kHz.
 #include "imu.h"
 #include "mpu6050.h"
 
@@ -131,28 +127,3 @@ float imu_angle_deg(void) { return comp_deg - zero_deg; }
 bool imu_found(void) { return imu_ok; }
 
 float imu_accel_deg(void) { return accel_deg - zero_deg; }
-
-bool imu_handle_line(const char *line, char *reply, size_t reply_len) {
-    char cmd[16] = {0};
-    if (sscanf(line, "%15s", cmd) < 1) return false;
-    for (char *c = cmd; *c; c++) *c = (char)tolower((unsigned char)*c);
-
-    if (!strcmp(cmd, "imu")) {
-        if (!imu_ok)
-            snprintf(reply, reply_len, "IMU: NOT DETECTED (SDA=GP%d SCL=GP%d)\r\n", SDA_PIN, SCL_PIN);
-        else
-            snprintf(reply, reply_len, "IMU: angle %.1f deg  (accel only %.1f)%s\r\n",
-                     imu_angle_deg(), accel_deg - zero_deg, zeroed ? "" : "  zeroing...");
-    } else if (!strcmp(cmd, "zero")) {
-        if (!imu_ok) {
-            snprintf(reply, reply_len, "IMU: NOT DETECTED\r\n");
-        } else {
-            zero_deg = comp_deg;
-            zeroed = true;
-            snprintf(reply, reply_len, "IMU: this tilt is now 0 deg\r\n");
-        }
-    } else {
-        return false;
-    }
-    return true;
-}
