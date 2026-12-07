@@ -467,11 +467,9 @@ static void draw_level_clear(const scene_t *s) {
     const int w = 340, h = 190, x0 = (SCREEN_W - w) / 2, y0 = 110;
     int x1 = x0 + w - 1, y1 = y0 + h - 1;
 
-    for (int y = y0 + 8; y <= y1 + 8; y++) gfx_hspan_blend(x0 + 8, x1 + 8, y, OUTLINE, 8);   // shadow
     round_rect(x0 - 3, y0 - 3, x1 + 3, y1 + 3, 14, OUTLINE);
     round_rect(x0, y0, x1, y1, 12, WHITE);
     round_rect(x0 + 4, y0 + 4, x1 - 4, y1 - 4, 9, DARK_BLUE);
-    for (int y = y0 + 4; y < y0 + 60; y++) gfx_hspan_blend(x0 + 8, x1 - 8, y, BLUE, 16 - (y - y0 - 4) * 16 / 56);
 
     const char *title = "LEVEL CLEAR!";
     gfx_text_outlined(SCREEN_W / 2 - gfx_text_width(title, 4) / 2, y0 + 16, title, 4, YELLOW, OUTLINE);
