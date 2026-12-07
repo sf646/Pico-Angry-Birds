@@ -461,14 +461,10 @@ static void draw_hud(const scene_t *s) {
 }
 
 static void draw_level_clear(const scene_t *s) {
-    const int delay = 50;                       // let the last pop play out first
-    int f = s->clear_frames - delay;
-    if (f < 0) return;
+    if (s->clear_frames < 50) return;           // let the last pop play out first
 
-    // panel drops in from the top and settles
-    const int w = 340, h = 190, x0 = (SCREEN_W - w) / 2;
-    float tt = f < 18 ? (float)f / 18.0f : 1.0f;
-    int y0 = 110 - (int)((1.0f - tt) * (1.0f - tt) * 320.0f);
+    // plain panel, no animation
+    const int w = 340, h = 190, x0 = (SCREEN_W - w) / 2, y0 = 110;
     int x1 = x0 + w - 1, y1 = y0 + h - 1;
 
     for (int y = y0 + 8; y <= y1 + 8; y++) gfx_hspan_blend(x0 + 8, x1 + 8, y, OUTLINE, 8);   // shadow
@@ -480,18 +476,8 @@ static void draw_level_clear(const scene_t *s) {
     const char *title = "LEVEL CLEAR!";
     gfx_text_outlined(SCREEN_W / 2 - gfx_text_width(title, 4) / 2, y0 + 16, title, 4, YELLOW, OUTLINE);
 
-    // stars pop in one at a time
-    for (int i = 0; i < 3; i++) {
-        int sf = f - 24 - i * 16;
-        float R = 20.0f;
-        bool earned = i < s->stars;
-        if (earned) {
-            if (sf < 0) { earned = false; }
-            else if (sf < 8) R = 20.0f * (0.4f + 1.0f * (float)sf / 8.0f);     // overshoot...
-            else if (sf < 14) R = 20.0f * (1.4f - 0.4f * (float)(sf - 8) / 6.0f);   // ...and settle
-        }
-        star((float)(SCREEN_W / 2 + (i - 1) * 62), (float)(y0 + 86 - (i == 1 ? 6 : 0)), R, earned);
-    }
+    for (int i = 0; i < 3; i++)
+        star((float)(SCREEN_W / 2 + (i - 1) * 62), (float)(y0 + 86 - (i == 1 ? 6 : 0)), 20.0f, i < s->stars);
 
     char buf[48];
     snprintf(buf, sizeof buf, "SCORE %d", s->score);

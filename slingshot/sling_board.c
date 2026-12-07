@@ -41,6 +41,8 @@
 #define TARE_SAMPLES    15       // ~1.5 s at 10 Hz
 #define VIBE_PIN        12       // GP12 (physical pin 16) -> 470 ohm -> 2N3904 base
 #define VIBE_TIMEOUT_US 300000   // no vibe packet for this long = stop the tension rumble
+#define MOTOR_MAX       100      // strongest the motor ever goes, %. 0 = motor off.
+                                 // 100 = full strength. Try ~50 if full strength makes the board drop out.
 
 // =====================================================================
 //                       vibration motor (GP12, PWM)
@@ -80,6 +82,7 @@ static void motor_init(void) {
 
 static void motor_set(int percent) {
     if (percent < 0) percent = 0;
+    percent = percent * MOTOR_MAX / 100;      // scale every buzz down (or off)
     if (percent > 100) percent = 100;
     if (percent == motor_level) return;
     motor_level = percent;

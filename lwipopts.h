@@ -11,8 +11,9 @@
 #define LWIP_NETCONN                0
 #define MEM_LIBC_MALLOC             0
 #define MEM_ALIGNMENT               4
-#define MEM_SIZE                    1200   // lwIP's own heap (outgoing packets: ~40 bytes, 60-100x/s)
-#define PBUF_POOL_SIZE              4      // incoming packet buffers (~600 B each; packets are handled right away)
+#define MEM_SIZE                    2048   // lwIP's own heap (outgoing packets + ARP replies). 1200 was too small:
+                                           // the link died for good after a few minutes.
+#define PBUF_POOL_SIZE              8      // incoming packet buffers (~600 B each)
 #define MEMP_NUM_ARP_QUEUE          4
 
 #define LWIP_ARP                    1

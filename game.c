@@ -207,7 +207,6 @@ void game_begin_frame(const slingshot_input_t *in) {
         } else {
             clear_frames++;
         }
-        if (clear_frames == 50) fx_confetti();
     }
 
     fx_update();

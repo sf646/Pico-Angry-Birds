@@ -14,7 +14,6 @@ typedef enum {
     P_FEATHER,    // bird feather: flutters down
     P_SPARK,      // impact star: quick flash
     P_BIT,        // round blob (pig bits)
-    P_CONFETTI,   // level-clear confetti
 } ptype_t;
 
 typedef struct {
@@ -31,7 +30,7 @@ typedef struct {
     float x, y;
 } popup_t;
 
-#define MAX_PARTICLES 128
+#define MAX_PARTICLES 64     // was 128; halved to make RAM for Wi-Fi
 #define MAX_POPUPS    8
 #define POPUP_FRAMES  55
 
@@ -178,14 +177,6 @@ void fx_bird_poof(float x, float y) {
     }
 }
 
-void fx_confetti(void) {
-    static const char colors[] = { RED, YELLOW, GREEN, CYAN, MAGENTA, ORANGE, WHITE, PINK };
-    for (int i = 0; i < 70; i++) {
-        spawn(P_CONFETTI, frand(40, GFX_W - 40), frand(-140, -5), frand(-0.6f, 0.6f), frand(1.0f, 2.2f),
-              (int)frand(150, 230), frand(2.0f, 3.5f), colors[rnd() % sizeof colors]);
-    }
-}
-
 // ---------------------------------------------------------------------
 // Update
 // ---------------------------------------------------------------------
@@ -211,11 +202,6 @@ void fx_update(void) {
             p->vx = p->vx * 0.95f + 0.25f * sinf(p->life * 0.25f);   // side-to-side flutter
             if (p->vy > 0.9f) p->vy = 0.9f;
             p->angle += 0.12f * sinf(p->life * 0.2f);
-            break;
-        case P_CONFETTI:
-            p->vx += 0.06f * sinf(p->life * 0.13f + p->size);
-            p->vx *= 0.97f;
-            p->angle += p->spin;
             break;
         default:                                              // solid debris
             p->vy += 0.16f;
@@ -309,11 +295,6 @@ void fx_draw(void) {
             gfx_disc(p->x, p->y, s + 1.0f, BLACK);
             gfx_disc(p->x, p->y, s, (char)p->color);
             break;
-        case P_CONFETTI: {
-            float w = s * fabsf(co) + 0.6f;                    // "flips" as it spins
-            gfx_rect((int)(p->x - w), (int)(p->y - s * 0.6f), (int)(p->x + w), (int)(p->y + s * 0.6f), (char)p->color);
-            break;
-        }
         }
     }
 
