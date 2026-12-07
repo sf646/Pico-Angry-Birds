@@ -21,9 +21,6 @@ static inline int gfx_round(float x) { return (int)(x + (x >= 0.0f ? 0.5f : -0.5
 void gfx_target(char *buffer);
 char *gfx_get_target(void);
 
-// Vertical offset added to everything drawn (screen shake). 0 = none.
-void gfx_set_shake(int dy);
-
 // --- pixels and spans ---
 void gfx_px(int x, int y, char c);
 void gfx_hspan(int x0, int x1, int y, char c);                      // inclusive ends

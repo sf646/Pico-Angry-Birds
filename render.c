@@ -497,10 +497,7 @@ void render_scene(const scene_t *s, char *framebuffer) {
     const world_t *w = s->world;
     gfx_target(framebuffer);
 
-    // scenery (shifted a few rows when the screen shakes)
-    gfx_set_shake(0);
-    render_background_blit(s->shake);
-    gfx_set_shake(s->shake);
+    render_background_blit();       // scenery
 
     const obj_t *bird = (s->bird_idx >= 0 && w->objs[s->bird_idx].alive) ? &w->objs[s->bird_idx] : 0;
 
@@ -537,6 +534,5 @@ void render_scene(const scene_t *s, char *framebuffer) {
     fx_draw();
 
     draw_hud(s);
-    gfx_set_shake(0);          // the level-clear banner stays put
     if (s->clear_frames >= 0) draw_level_clear(s);
 }

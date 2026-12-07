@@ -242,6 +242,5 @@ void game_draw(char *framebuffer) {
     s.clear_frames = clear_frames;
     s.stars = stars;
     s.frame = frame;
-    s.shake = fx_shake();
     render_scene(&s, framebuffer);
 }

@@ -243,7 +243,6 @@ static void slingshot_frame(void) {
 void render_background_build(void) {
     char *saved = gfx_get_target();
     gfx_target(bg_cache);
-    gfx_set_shake(0);
 
     sky();
     sun(338, 62);
@@ -273,17 +272,6 @@ void render_background_build(void) {
     gfx_target(saved);
 }
 
-void render_background_blit(int shake_dy) {
-    char *fb = gfx_get_target();
-    if (shake_dy > 0) {
-        memcpy(fb + shake_dy * GFX_ROW_BYTES, bg_cache, (size_t)(GFX_H_PX - shake_dy) * GFX_ROW_BYTES);
-        memcpy(fb, bg_cache, (size_t)shake_dy * GFX_ROW_BYTES);                 // repeat top rows of sky
-    } else if (shake_dy < 0) {
-        int d = -shake_dy;
-        memcpy(fb, bg_cache + d * GFX_ROW_BYTES, (size_t)(GFX_H_PX - d) * GFX_ROW_BYTES);
-        memcpy(fb + (GFX_H_PX - d) * GFX_ROW_BYTES, bg_cache + (GFX_H_PX - d) * GFX_ROW_BYTES,
-               (size_t)d * GFX_ROW_BYTES);                                      // repeat bottom rows of dirt
-    } else {
-        memcpy(fb, bg_cache, GFX_BUF_BYTES);
-    }
+void render_background_blit(void) {
+    memcpy(gfx_get_target(), bg_cache, GFX_BUF_BYTES);
 }

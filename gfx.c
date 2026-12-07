@@ -7,11 +7,9 @@
 #include "VGA/font_glcd.c"   // `font`: 5x7 glyphs, 5 column bytes per character
 
 static char *fb;        // current target buffer
-static int shake_dy;    // added to every y
 
 void gfx_target(char *buffer) { fb = buffer; }
 char *gfx_get_target(void) { return fb; }
-void gfx_set_shake(int dy) { shake_dy = dy; }
 
 // 4x4 ordered-dither thresholds (0..15)
 static const unsigned char BAYER[4][4] = {
@@ -29,13 +27,11 @@ static inline void put(int x, int y, char c) {
 }
 
 void gfx_px(int x, int y, char c) {
-    y += shake_dy;
     if ((unsigned)x >= GFX_W || (unsigned)y >= GFX_H_PX) return;
     put(x, y, c);
 }
 
 void gfx_hspan(int x0, int x1, int y, char c) {
-    y += shake_dy;
     if ((unsigned)y >= GFX_H_PX) return;
     if (x0 < 0) x0 = 0;
     if (x1 > GFX_W - 1) x1 = GFX_W - 1;
@@ -52,12 +48,11 @@ void gfx_px_mix(int x, int y, char a, char b, int level) {
 void gfx_hspan_mix(int x0, int x1, int y, char a, char b, int level) {
     if (level <= 0)  { gfx_hspan(x0, x1, y, a); return; }
     if (level >= 16) { gfx_hspan(x0, x1, y, b); return; }
-    int sy = y + shake_dy;
-    if ((unsigned)sy >= GFX_H_PX) return;
+    if ((unsigned)y >= GFX_H_PX) return;
     if (x0 < 0) x0 = 0;
     if (x1 > GFX_W - 1) x1 = GFX_W - 1;
-    const unsigned char *row = BAYER[y & 3];   // pattern follows the object, not the shake
-    for (int x = x0; x <= x1; x++) put(x, sy, row[x & 3] < level ? b : a);
+    const unsigned char *row = BAYER[y & 3];
+    for (int x = x0; x <= x1; x++) put(x, y, row[x & 3] < level ? b : a);
 }
 
 void gfx_px_blend(int x, int y, char c, int level) {
@@ -67,12 +62,11 @@ void gfx_px_blend(int x, int y, char c, int level) {
 void gfx_hspan_blend(int x0, int x1, int y, char c, int level) {
     if (level <= 0) return;
     if (level >= 16) { gfx_hspan(x0, x1, y, c); return; }
-    int sy = y + shake_dy;
-    if ((unsigned)sy >= GFX_H_PX) return;
+    if ((unsigned)y >= GFX_H_PX) return;
     if (x0 < 0) x0 = 0;
     if (x1 > GFX_W - 1) x1 = GFX_W - 1;
     const unsigned char *row = BAYER[y & 3];
-    for (int x = x0; x <= x1; x++) if (row[x & 3] < level) put(x, sy, c);
+    for (int x = x0; x <= x1; x++) if (row[x & 3] < level) put(x, y, c);
 }
 
 char gfx_read(int x, int y) {

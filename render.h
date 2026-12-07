@@ -21,7 +21,6 @@ typedef struct {
     int   clear_frames;           // frames since the last pig popped, -1 if pigs remain
     int   stars;                  // 1..3, shown on the level-clear banner
     unsigned frame;               // running frame counter (drives blinking etc.)
-    int   shake;                  // vertical screen-shake offset, px
 } scene_t;
 
 // Paint the scenery cache. Call once at startup (takes a moment).
@@ -31,7 +30,7 @@ void render_scene(const scene_t *s, char *framebuffer);
 
 // --- background.c: static scenery, painted once and copied every frame ---
 void render_background_build(void);
-void render_background_blit(int shake_dy);
+void render_background_blit(void);
 int  render_grass_blade(int x);     // height of the grass blade at column x
 void render_hud_static(void);       // fixed labels, painted into the scenery cache
 

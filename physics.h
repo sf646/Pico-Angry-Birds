@@ -60,7 +60,7 @@ typedef struct {
 typedef enum {
     EV_PIG_POP,      // a pig was destroyed
     EV_BLOCK_BREAK,  // a block was destroyed
-    EV_HIT,          // a hard impact (for dust / splinters / screen shake)
+    EV_HIT,          // a hard impact (for dust / splinters)
 } event_kind_t;
 
 typedef struct {

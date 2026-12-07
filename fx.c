@@ -1,4 +1,4 @@
-// fx.c -- particles, score popups and screen shake (see fx.h)
+// fx.c -- particles and score popups (see fx.h)
 #include "fx.h"
 #include "gfx.h"
 #include "game.h"
@@ -36,8 +36,6 @@ typedef struct {
 
 static particle_t parts[MAX_PARTICLES];
 static popup_t popups[MAX_POPUPS];
-static float shake_amp;
-static unsigned frame_no;
 
 // ---------------------------------------------------------------------
 // Small helpers
@@ -68,11 +66,6 @@ static particle_t *spawn(ptype_t type, float x, float y, float vx, float vy, int
     return 0;
 }
 
-static void add_shake(float amount) {
-    shake_amp += amount;
-    if (shake_amp > 7.0f) shake_amp = 7.0f;
-}
-
 // One piece of debris in the style of a material.
 static void debris(material_t mat, float x, float y, float vx, float vy) {
     switch (mat) {
@@ -99,7 +92,6 @@ static void debris(material_t mat, float x, float y, float vx, float vy) {
 void fx_reset(void) {
     for (int i = 0; i < MAX_PARTICLES; i++) parts[i].alive = 0;
     for (int i = 0; i < MAX_POPUPS; i++) popups[i].life = 0;
-    shake_amp = 0.0f;
 }
 
 void fx_popup(float x, float y, int points, int scale) {
@@ -127,7 +119,6 @@ void fx_on_event(const event_t *e) {
                    e->vx / 120.0f + frand(-2.2f, 2.2f), e->vy / 120.0f + frand(-3.2f, 0.8f));
         }
         spawn(P_PUFF, e->x, e->y, 0, -0.2f, 16, 5.0f, WHITE);
-        add_shake(2.0f);
         break;
     }
     case EV_PIG_POP: {
@@ -138,7 +129,6 @@ void fx_on_event(const event_t *e) {
         }
         for (int i = 0; i < 7; i++) debris(MAT_PIG, e->x, e->y, frand(-2.5f, 2.5f), frand(-3.5f, 0.5f));
         for (int i = 0; i < 4; i++) spawn(P_SPARK, e->x + frand(-8, 8), e->y + frand(-8, 8), 0, 0, 10, 5.0f, YELLOW);
-        add_shake(3.5f);
         break;
     }
     case EV_HIT: {
@@ -161,7 +151,6 @@ void fx_on_event(const event_t *e) {
                 spawn(P_PUFF, e->x + frand(-6, 6), GROUND_Y - 2, frand(-0.8f, 0.8f), frand(-0.6f, -0.1f), 18, 3.0f, WHITE);
             }
         }
-        add_shake(e->strength * 0.09f);
         break;
     }
     }
@@ -181,10 +170,6 @@ void fx_bird_poof(float x, float y) {
 // Update
 // ---------------------------------------------------------------------
 void fx_update(void) {
-    frame_no++;
-    shake_amp *= 0.82f;
-    if (shake_amp < 0.5f) shake_amp = 0.0f;
-
     for (int i = 0; i < MAX_PARTICLES; i++) {
         particle_t *p = &parts[i];
         if (!p->alive) continue;
@@ -225,11 +210,6 @@ void fx_update(void) {
             popups[i].y -= popups[i].life > POPUP_FRAMES - 12 ? 1.6f : 0.35f;   // jump up, then drift
         }
     }
-}
-
-int fx_shake(void) {
-    int a = (int)shake_amp;
-    return (frame_no & 1) ? a : -a;
 }
 
 // ---------------------------------------------------------------------

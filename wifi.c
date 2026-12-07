@@ -166,7 +166,6 @@ static void text_centered(int y, const char *s, int scale, char c) {
 
 void wifi_draw_overlay(char *framebuffer) {
     gfx_target(framebuffer);
-    gfx_set_shake(0);
     const char *status = !wifi_ok ? "wifi: chip init failed"
                        : linked   ? "slingshot connected"
                                   : "looking for slingshot";
