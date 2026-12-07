@@ -30,8 +30,6 @@ void gfx_hspan_mix(int x0, int x1, int y, char a, char b, int level);
 // See-through color: only some pixels are drawn. level 0 = invisible ... 16 = solid.
 void gfx_px_blend(int x, int y, char c, int level);
 void gfx_hspan_blend(int x0, int x1, int y, char c, int level);
-// Read a pixel back (returns 0 if off-screen).
-char gfx_read(int x, int y);
 
 // --- shapes ---
 void gfx_rect(int x0, int y0, int x1, int y1, char c);              // inclusive corners

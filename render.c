@@ -355,11 +355,8 @@ static void draw_aim_arc(const world_t *w, float angle_deg, float power) {
     }
 }
 
-static void draw_trail(const short (*pts)[2], int n, bool ghost) {
-    for (int i = 0; i < n; i++) {
-        if (ghost) gfx_disc_blend(pts[i][0], pts[i][1], 2.0f, WHITE, 9);
-        else       gfx_disc(pts[i][0], pts[i][1], (i & 1) ? 1.6f : 2.6f, WHITE);
-    }
+static void draw_trail(const short (*pts)[2], int n) {
+    for (int i = 0; i < n; i++) gfx_disc(pts[i][0], pts[i][1], (i & 1) ? 1.6f : 2.6f, WHITE);
 }
 
 // Blades of grass in front of everything standing on the ground.
@@ -501,8 +498,6 @@ void render_scene(const scene_t *s, char *framebuffer) {
 
     const obj_t *bird = (s->bird_idx >= 0 && w->objs[s->bird_idx].alive) ? &w->objs[s->bird_idx] : 0;
 
-    draw_trail(s->ghost, s->ghost_count, true);
-
     // blocks first, then pigs on top
     for (int i = 0; i < w->count; i++) {
         const obj_t *o = &w->objs[i];
@@ -525,7 +520,7 @@ void render_scene(const scene_t *s, char *framebuffer) {
         draw_bands(s->aim_angle, s->aim_power, 0.0f);
         draw_bird(bx, by, 0.0f, (s->frame % 210u) < 8u ? BIRD_BLINK : BIRD_IDLE);
     } else {
-        draw_trail(s->trail, s->trail_count, false);
+        draw_trail(s->trail, s->trail_count);
         draw_bands(s->aim_angle, 0.0f, s->band_kick);
         if (bird) draw_bird(bird->x, bird->y, bird->angle, bird->touched ? BIRD_OUCH : BIRD_FLYING);
     }

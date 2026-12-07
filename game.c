@@ -46,8 +46,8 @@ static int   bird_idx;          // index of the bird in world.objs, -1 if none
 static int   bird_still;        // frames the bird has been (nearly) motionless
 static bool  bird_hit;          // the bird has hit something on this shot (for the buzz)
 static float fired_power;       // power of the current shot (for the band recoil)
-static short trail[TRAIL_MAX][2], ghost[TRAIL_MAX][2];
-static int   trail_count, ghost_count;
+static short trail[TRAIL_MAX][2];
+static int   trail_count;
 static int   score, shots;
 static int   clear_frames;      // frames since the last pig popped, -1 while pigs remain
 static int   stars;
@@ -67,7 +67,7 @@ static void reset_level(void) {
     level_load(&world, 1);
     fx_reset();
     bird_idx = -1;
-    trail_count = ghost_count = 0;
+    trail_count = 0;
     score = shots = 0;
     clear_frames = -1;
     stars = 0;
@@ -189,8 +189,6 @@ void game_begin_frame(const slingshot_input_t *in) {
                 b->alive = false;
             }
             bird_idx = -1;
-            memcpy(ghost, trail, sizeof ghost);    // keep this shot's path as an aiming guide
-            ghost_count = trail_count;
             trail_count = 0;
             haptic_event(VIBE_RELOAD);         // new bird in the pouch
             set_state(STATE_AIMING);
@@ -235,7 +233,6 @@ void game_draw(char *framebuffer) {
                 : -fired_power * SLING_MAX_PULL * expf(-7.0f * t) * cosf(42.0f * t);
 
     s.trail = trail;  s.trail_count = trail_count;
-    s.ghost = ghost;  s.ghost_count = ghost_count;
     s.score = score;
     s.shots = shots;
     s.pigs_left = world_pigs_alive(&view);

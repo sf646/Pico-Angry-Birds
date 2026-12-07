@@ -69,12 +69,6 @@ void gfx_hspan_blend(int x0, int x1, int y, char c, int level) {
     for (int x = x0; x <= x1; x++) if (row[x & 3] < level) put(x, y, c);
 }
 
-char gfx_read(int x, int y) {
-    if ((unsigned)x >= GFX_W || (unsigned)y >= GFX_H_PX) return 0;
-    char b = fb[GFX_ROW_BYTES * y + (x >> 1)];
-    return (char)((x & 1) ? (b >> 4) & 0x0F : b & 0x0F);
-}
-
 void gfx_rect(int x0, int y0, int x1, int y1, char c) {
     for (int y = y0; y <= y1; y++) gfx_hspan(x0, x1, y, c);
 }

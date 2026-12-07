@@ -14,8 +14,6 @@ typedef struct {
 
     const short (*trail)[2];      // dots behind the bird on this shot
     int   trail_count;
-    const short (*ghost)[2];      // the previous shot's path (helps aiming)
-    int   ghost_count;
 
     int   score, shots, pigs_left;
     int   clear_frames;           // frames since the last pig popped, -1 if pigs remain
