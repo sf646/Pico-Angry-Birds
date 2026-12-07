@@ -40,7 +40,7 @@ target_sources(pico_angry_birds PRIVATE
                main.c game.c input.c physics.c levels.c
                gfx.c background.c render.c fx.c
                audio.c songs.c
-               slingshot/hx711.c slingshot/loadcell.c
+               slingshot/hx711.c
                slingshot/imu.c slingshot/mpu6050.c
                slingshot/release.c slingshot/sling_board.c
                wifi.c
