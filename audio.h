@@ -25,9 +25,6 @@ typedef struct {
 void audio_init(void);
 
 void music_play(const song_t *song);  // starts from the top, loops forever
-void music_stop(void);
-bool music_is_playing(void);
-void audio_set_volume(int percent);   // 0-100
 
 // ---- sound effects ----
 typedef enum {
@@ -46,9 +43,5 @@ typedef enum {
 // once; if all are busy, the quietest is replaced (or the new one is dropped
 // if it's quieter than everything playing).
 void sfx_play(sfx_id_t id, int volume);
-
-// Serial commands: music [on|off], vol <0-100>, sfx <0-7>.
-// Returns false if the line isn't an audio command.
-bool audio_handle_line(const char *line, char *reply, size_t reply_len);
 
 #endif

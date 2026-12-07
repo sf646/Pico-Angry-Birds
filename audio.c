@@ -17,10 +17,7 @@
 //   ("ducking") while they play.
 #include "audio.h"
 
-#include <ctype.h>
 #include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
@@ -41,7 +38,7 @@
 #define BUF_LEN 256             // samples per buffer (~10 ms)
 #define NOTE_GAP 400            // samples (16 ms) of release at the end of each
                                 // note, so repeated notes sound separate
-#define DEFAULT_VOLUME 60       // percent
+#define VOLUME 60               // percent (music + effects)
 // ------------------------------------------
 
 typedef enum { WAVE_PULSE25, WAVE_SQUARE, WAVE_TRIANGLE, WAVE_NOISE } wave_t;
@@ -148,7 +145,6 @@ static volatile uint8_t q_head, q_tail;
 static const song_t *song;                     // used by the interrupt
 static const song_t *volatile requested_song;  // set by music_play
 static volatile bool song_changed;
-static volatile int volume_pct = DEFAULT_VOLUME;
 
 // ==================================================
 // === synthesis (runs inside the DMA interrupt)
@@ -337,9 +333,8 @@ static void fill(uint16_t *b) {
             for (int t = 0; t < MUSIC_TRACKS; t++) ts[t].left = 1;  // start now
         }
     }
-    int vol = volume_pct;
     for (int i = 0; i < BUF_LEN; i++) {
-        int32_t v = 2048 + next_sample() * vol / 100;
+        int32_t v = 2048 + next_sample() * VOLUME / 100;
         if (v < 0) v = 0;
         if (v > 4095) v = 4095;
         b[i] = DAC_CHAN_A | (uint16_t)v;
@@ -399,16 +394,10 @@ void audio_init(void) {
     dma_channel_start(dma_chan[0]);
 }
 
-// The last song played, so `music on` can resume it.
-static const song_t *last_song;
-
 void music_play(const song_t *s) {
-    if (s) last_song = s;
     requested_song = s;
     song_changed = true;
 }
-
-void music_stop(void) { music_play(NULL); }
 
 void sfx_play(sfx_id_t id, int volume) {
     if ((unsigned)id >= SFX_COUNT || volume <= 0) return;
@@ -418,44 +407,4 @@ void sfx_play(sfx_id_t id, int volume) {
     q_id[q_head] = (uint8_t)id;
     q_vol[q_head] = (uint8_t)volume;
     q_head = next;
-}
-
-bool music_is_playing(void) { return requested_song != NULL; }
-
-void audio_set_volume(int percent) {
-    if (percent < 0) percent = 0;
-    if (percent > 100) percent = 100;
-    volume_pct = percent;
-}
-
-bool audio_handle_line(const char *line, char *reply, size_t reply_len) {
-    char cmd[16] = {0}, arg[16] = {0};
-    int n = sscanf(line, "%15s %15s", cmd, arg);
-    if (n < 1) return false;
-    for (char *c = cmd; *c; c++) *c = (char)tolower((unsigned char)*c);
-    for (char *c = arg; *c; c++) *c = (char)tolower((unsigned char)*c);
-
-    if (!strcmp(cmd, "music")) {
-        bool on = n < 2 ? !music_is_playing() : !strcmp(arg, "on");
-        if (on && last_song) music_play(last_song);
-        else music_stop();
-        snprintf(reply, reply_len, "music %s\r\n", music_is_playing() ? "on" : "off");
-    } else if (!strcmp(cmd, "sfx")) {
-        static const char *names[SFX_COUNT] = {
-            "thwang", "screech", "poof", "hit", "wood", "ice", "stone", "pig explode" };
-        int id = n >= 2 ? atoi(arg) : -1;
-        if (id < 0 || id >= SFX_COUNT) {
-            snprintf(reply, reply_len,
-                     "usage: sfx <n>  0 thwang 1 screech 2 poof 3 hit 4 wood 5 ice 6 stone 7 pig\r\n");
-        } else {
-            sfx_play((sfx_id_t)id, 100);
-            snprintf(reply, reply_len, "playing %s\r\n", names[id]);
-        }
-    } else if (!strcmp(cmd, "vol")) {
-        if (n >= 2) audio_set_volume(atoi(arg));
-        snprintf(reply, reply_len, "volume %d%%\r\n", volume_pct);
-    } else {
-        return false;
-    }
-    return true;
 }

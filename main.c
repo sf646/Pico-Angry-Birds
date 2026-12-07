@@ -57,38 +57,20 @@ extern char *current_draw_buffer;
 static semaphore_t step_sem;            // core 0 releases it: "run one physics step"
 static volatile bool step_done = true;  // core 1 sets it when the step has finished
 
-// Timing, in microseconds (worst case since the last `stats` command)
-static volatile uint32_t t_logic_max, t_draw_max, t_phys_max;
-static volatile uint32_t frames_total, frames_late;
-
 #define CORE1_STACK_WORDS 2048          // 8 kB: the physics solver needs more than the default 2 kB
 static uint32_t core1_stack[CORE1_STACK_WORDS];
 
 static void core1_main(void) {
     while (1) {
         sem_acquire_blocking(&step_sem);
-        uint32_t t0 = time_us_32();
         game_physics();
-        uint32_t dt = time_us_32() - t0;
-        if (dt > t_phys_max) t_phys_max = dt;
         step_done = true;
     }
 }
 
 // ==================================================
-// === serial command thread
+// === serial command thread (commands are in input.c)
 // ==================================================
-// Commands handled outside input.c. Printed after input.c's help text
-// (a separate write, since one write is limited to pt_buffer_size).
-static const char extra_help[] =
-    "  stats               frame timing\r\n"
-    "  tare                re-zero the slingshot's load cells\r\n";
-static const char audio_help[] =
-    "  music [on|off]      background music\r\n"
-    "  vol <0-100>         volume (music + effects)\r\n"
-    "  sfx <0-7>           test a sound effect\r\n"
-    "  link                wireless slingshot status\r\n";
-
 static PT_THREAD (protothread_serial(struct pt *pt))
 {
     PT_BEGIN(pt);
@@ -100,43 +82,14 @@ static PT_THREAD (protothread_serial(struct pt *pt))
     input_handle_line("help", reply, sizeof reply);
     strcpy(pt_serial_out_buffer, reply);
     serial_write;
-    strcpy(pt_serial_out_buffer, extra_help);
-    serial_write;
-    strcpy(pt_serial_out_buffer, audio_help);
-    serial_write;
 
     while (1) {
         sprintf(pt_serial_out_buffer, "> ");
         serial_write;
         serial_read;
-        if (!strcmp(pt_serial_in_buffer, "tare")) { wifi_rezero(); continue; }
-        if (wifi_handle_line(pt_serial_in_buffer, reply, sizeof reply) ||
-            audio_handle_line(pt_serial_in_buffer, reply, sizeof reply)) {
-            strcpy(pt_serial_out_buffer, reply);
-            serial_write;
-            continue;
-        }
-        if (!strcmp(pt_serial_in_buffer, "stats")) {
-            // worst-case times since the last time this was asked (a frame is 16667 us)
-            snprintf(pt_serial_out_buffer, pt_buffer_size,
-                     "worst case, us:  rules %lu   draw %lu   physics %lu   (frame = 16667)\r\n"
-                     "frames %lu, of which %lu started late (physics not finished)\r\n",
-                     (unsigned long)t_logic_max, (unsigned long)t_draw_max, (unsigned long)t_phys_max,
-                     (unsigned long)frames_total, (unsigned long)frames_late);
-            t_logic_max = t_draw_max = t_phys_max = 0;
-            frames_total = frames_late = 0;
-            serial_write;
-            continue;
-        }
         input_handle_line(pt_serial_in_buffer, reply, sizeof reply);
         if (reply[0]) {
             strcpy(pt_serial_out_buffer, reply);
-            serial_write;
-        }
-        if (!strncmp(reply, "commands:", 9)) {     // it was the help command
-            strcpy(pt_serial_out_buffer, extra_help);   // rest of the help list
-            serial_write;
-            strcpy(pt_serial_out_buffer, audio_help);
             serial_write;
         }
     }
@@ -155,8 +108,6 @@ static PT_THREAD (protothread_game(struct pt *pt))
         // Wait until the buffer we draw into is no longer being displayed
         PT_YIELD_UNTIL(pt, draw_start_signal());
         char *fb = current_draw_buffer;     // the library changes this pointer every frame
-        uint32_t t0 = time_us_32();
-        frames_total++;
 
         if (step_done) {
             // Physics is idle: run the game rules, then start the next physics
@@ -166,19 +117,11 @@ static PT_THREAD (protothread_game(struct pt *pt))
             wifi_end_frame();               // vibration events -> slingshot
             step_done = false;
             sem_release(&step_sem);
-        } else {
-            // Physics is still busy with the last step (rare). Don't wait for it --
-            // just redraw, and the game runs one frame slower.
-            frames_late++;
         }
-        uint32_t t1 = time_us_32();
+        // (if physics is still busy with the last step, just redraw: the game runs one frame slower)
 
         game_draw(fb);
         wifi_draw_overlay(fb);              // link status / warnings on top
-
-        uint32_t t2 = time_us_32();
-        if (t1 - t0 > t_logic_max) t_logic_max = t1 - t0;
-        if (t2 - t1 > t_draw_max)  t_draw_max = t2 - t1;
     }
     PT_END(pt);
 }

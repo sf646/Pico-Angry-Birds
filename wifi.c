@@ -1,11 +1,10 @@
 // wifi.c -- VGA board: Wi-Fi access point, slingshot packets in, vibration packets out.
-// Receive / link health / re-zero / restart logic is from the tested bird_game.c.
+// Receive logic is from the tested bird_game.c.
 #include "wifi.h"
 #include "slingshot/release.h"
 #include "gfx.h"
 #include "game.h"
 
-#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,8 +16,8 @@
 
 // ============================ TUNING ============================
 #define LINK_TIMEOUT_US  300000    // no packet for this long = slingshot disconnected
-// If the load cells drift (power not ~0 with nobody touching it): type `tare` on serial,
-// or power-cycle the slingshot board (it re-tares at power-up).
+// If the load cells drift (power not ~0 with nobody touching it): power-cycle the
+// slingshot board (it re-tares at power-up).
 // =================================================================
 
 static bool wifi_ok = false;
@@ -53,10 +52,8 @@ static uint32_t get_latest_packet(packet_t *out, uint64_t *last_us) {
 static packet_t pkt;                    // latest packet
 static bool     linked, was_linked, ever_linked, led;
 static uint32_t count;
-static int32_t  off1, off2;             // extra re-zero offsets, on top of the slingshot's own tare
-static uint32_t last_sample_seq, last_pkt_seq;
+static uint32_t last_sample_seq;
 static release_t rel;
-static float    power;
 
 // vibration
 static struct udp_pcb *vibe_pcb = NULL;
@@ -82,18 +79,6 @@ void wifi_init(void) {
            WIFI_SSID, WIFI_CHANNEL, VGA_IP, UDP_PORT);
 }
 
-static float force_now(void) {
-    return fabsf((float)(pkt.cell1 - off1)) + fabsf((float)(pkt.cell2 - off2));
-}
-
-void wifi_rezero(void) {
-    if (!linked) { printf("slingshot not connected\r\n"); return; }
-    off1 = pkt.cell1;
-    off2 = pkt.cell2;
-    release_reset(&rel);
-    printf("slingshot load cells re-zeroed\r\n");
-}
-
 void wifi_poll(remote_input_t *out, bool game_aiming) {
     memset(out, 0, sizeof *out);
     if (!wifi_ok) return;
@@ -111,19 +96,9 @@ void wifi_poll(remote_input_t *out, bool game_aiming) {
     if (linked && !was_linked) printf("slingshot connected\r\n");
     was_linked = linked;
     if (linked) ever_linked = true;
-    if (!linked) { power = 0; return; }
+    if (!linked) return;
 
-    // ---- slingshot restarted (it re-tared itself): drop our extra offsets ----
-    if (pkt.seq < last_pkt_seq) {
-        off1 = off2 = 0;
-        release_reset(&rel);
-        last_sample_seq = pkt.sample_seq;
-        printf("slingshot restarted\r\n");
-    }
-    last_pkt_seq = pkt.seq;
-
-    float force = force_now();
-    power = force / FULL_FORCE;
+    float power = (fabsf((float)pkt.cell1) + fabsf((float)pkt.cell2)) / FULL_FORCE;
     if (power > 1.0f) power = 1.0f;
 
     // ---- release detection, on the slingshot's own clock ----
@@ -210,25 +185,4 @@ void wifi_draw_overlay(char *framebuffer) {
         if (!pkt.cell1_ok) { text_centered(y, "LOAD CELL 1 NOT FOUND - check DAT GP2 / SCK GP3", 1, RED); y += 12; }
         if (!pkt.cell2_ok) { text_centered(y, "LOAD CELL 2 NOT FOUND - check DAT GP14 / SCK GP15", 1, RED); }
     }
-}
-
-// ---------------- serial ----------------
-bool wifi_handle_line(const char *line, char *reply, size_t reply_len) {
-    char cmd[16] = {0};
-    if (sscanf(line, "%15s", cmd) < 1) return false;
-    for (char *c = cmd; *c; c++) *c = (char)tolower((unsigned char)*c);
-    if (strcmp(cmd, "link")) return false;
-
-    if (!wifi_ok) {
-        snprintf(reply, reply_len, "wifi: chip init failed\r\n");
-    } else if (!linked) {
-        snprintf(reply, reply_len, "wifi: '%s' ch%d, slingshot %s\r\n",
-                 WIFI_SSID, WIFI_CHANNEL, ever_linked ? "DISCONNECTED" : "not seen yet");
-    } else {
-        snprintf(reply, reply_len,
-                 "slingshot connected: cell1=%ld cell2=%ld (after re-zero) power=%d%%  angle=%.1f (accel %.1f)  imu=%s\r\n",
-                 (long)(pkt.cell1 - off1), (long)(pkt.cell2 - off2), (int)(power * 100.0f),
-                 pkt.angle_deg, pkt.accel_deg, pkt.imu_ok ? "ok" : "MISSING");
-    }
-    return true;
 }

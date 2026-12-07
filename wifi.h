@@ -34,13 +34,7 @@ void wifi_end_frame(void);
 // the strongest one wins. Does nothing while the slingshot isn't connected.
 void haptic_event(uint8_t ev);
 
-// Re-zero the remote load cells right now (serial `tare`).
-void wifi_rezero(void);
-
 // Link status, warnings, "SLINGSHOT DISCONNECTED" -- drawn on top of the finished frame.
 void wifi_draw_overlay(char *framebuffer);
-
-// Serial command: link (status). Returns false if the line isn't a Wi-Fi command.
-bool wifi_handle_line(const char *line, char *reply, size_t reply_len);
 
 #endif
