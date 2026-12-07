@@ -22,7 +22,6 @@
 //   complementary  0.99   per 1 ms   -> ~100 ms time constant
 #define ACCEL_TAU_S    0.0155f
 #define COMP_TAU_S     0.0995f
-#define MAX_DT_S       0.05f   // if the game hogged core 0 longer than this, don't integrate one huge step
 // ------------------------------------------
 
 static bool  imu_ok = false;
@@ -96,7 +95,6 @@ void imu_poll(void) {
     }
     float dt = (now - last_us) * 1e-6f;
     last_us = now;
-    if (dt > MAX_DT_S) dt = MAX_DT_S;
 
     mpu6050_read_raw(acceleration, gyro);
     float a = dt / (ACCEL_TAU_S + dt);

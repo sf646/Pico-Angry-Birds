@@ -56,7 +56,7 @@ static uint32_t last_sample_seq;
 static release_t rel;
 
 // vibration
-static struct udp_pcb *vibe_pcb = NULL;
+static struct udp_pcb *vibe_pcb;
 static ip_addr_t slingshot_addr;
 static uint8_t  vibe_event_id = VIBE_NONE, vibe_event_seq = 0;
 static uint8_t  pending_event = VIBE_NONE;
@@ -142,7 +142,7 @@ void haptic_event(uint8_t ev) {
 }
 
 void wifi_end_frame(void) {
-    if (!wifi_ok || !linked || !vibe_pcb) return;
+    if (!wifi_ok || !linked) return;
     if (pending_event != VIBE_NONE) {
         vibe_event_id = pending_event;
         vibe_event_seq++;

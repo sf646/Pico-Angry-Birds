@@ -83,8 +83,6 @@ static void draw_block(const obj_t *o, int idx) {
     gfx_quad(q, OUTLINE);
 
     float hw = o->hw - 1.5f, hh = o->hh - 1.5f;       // inside the outline
-    if (hw < 0.5f) hw = 0.5f;
-    if (hh < 0.5f) hh = 0.5f;
     lbox(&t, hw, hh, q);
     bool wide = hw >= hh;
     char crack_color = OUTLINE;

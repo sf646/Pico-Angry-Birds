@@ -81,9 +81,7 @@ static void motor_init(void) {
 }
 
 static void motor_set(int percent) {
-    if (percent < 0) percent = 0;
     percent = percent * MOTOR_MAX / 100;      // scale every buzz down (or off)
-    if (percent > 100) percent = 100;
     if (percent == motor_level) return;
     motor_level = percent;
     pwm_set_gpio_level(VIBE_PIN, percent * 10);

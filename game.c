@@ -60,7 +60,7 @@ static void set_state(game_state_t s) {
 static obj_t *the_bird(void) {
     if (bird_idx < 0) return 0;
     obj_t *b = &world.objs[bird_idx];
-    return (b->alive && b->mat == MAT_BIRD) ? b : 0;
+    return b->alive ? b : 0;
 }
 
 static void reset_level(void) {

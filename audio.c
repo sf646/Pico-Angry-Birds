@@ -152,8 +152,6 @@ static volatile bool song_changed;
 static void start_step(int t) {
     track_state_t *s = &ts[t];
     const track_t *tr = &song->tracks[t];
-    if (tr->count == 0) { s->left = UINT32_MAX; return; }  // empty track
-
     const step_t *st = &tr->steps[s->idx];
     if (++s->idx >= tr->count) s->idx = 0;
 
@@ -238,7 +236,6 @@ static void sfx_start(int id, int vol) {
     v->gain = gain;
     v->len = p->len_ms * (SAMPLE_RATE / 1000);
     v->attack = p->attack_ms * (SAMPLE_RATE / 1000);
-    if (v->attack < 1) v->attack = 1;
     v->half = v->len / 2;
     v->hop = p->hop_ms * (SAMPLE_RATE / 1000);
     v->env = 1.0f;
@@ -400,8 +397,6 @@ void music_play(const song_t *s) {
 }
 
 void sfx_play(sfx_id_t id, int volume) {
-    if ((unsigned)id >= SFX_COUNT || volume <= 0) return;
-    if (volume > 100) volume = 100;
     uint8_t next = (q_head + 1) % SFX_QUEUE;
     if (next == q_tail) return;  // queue full: skip this one
     q_id[q_head] = (uint8_t)id;
