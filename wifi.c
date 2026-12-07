@@ -58,11 +58,6 @@ static uint32_t last_sample_seq, last_pkt_seq;
 static release_t rel;
 static float    power;
 
-// link health
-static int      pkt_rate, link_drops;
-static uint32_t rate_prev, worst_gap_ms, worst_gap_cur;
-static uint64_t next_rate_us;
-
 // vibration
 static struct udp_pcb *vibe_pcb = NULL;
 static ip_addr_t slingshot_addr;
@@ -109,26 +104,13 @@ void wifi_poll(remote_input_t *out, bool game_aiming) {
     linked = count > 0 && now - last_rx_us < LINK_TIMEOUT_US;
     if (linked != led) { led = linked; cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, led); }
 
-    // ---- link health: packets per second (want ~100), longest silence, number of dropouts ----
     if (was_linked && !linked) {
-        link_drops++;
         release_reset(&rel);                    // lost the slingshot mid-pull: no launch
-        printf("!!! slingshot link dropped (#%d)\r\n", link_drops);
+        printf("slingshot disconnected\r\n");
     }
     if (linked && !was_linked) printf("slingshot connected\r\n");
     was_linked = linked;
     if (linked) ever_linked = true;
-    if (count > 0) {
-        uint32_t gap = (uint32_t)((now - last_rx_us) / 1000);
-        if (gap > worst_gap_cur) worst_gap_cur = gap;
-    }
-    if (now >= next_rate_us) {
-        next_rate_us = now + 1000000;
-        pkt_rate = (int)(count - rate_prev);
-        rate_prev = count;
-        worst_gap_ms = worst_gap_cur;
-        worst_gap_cur = 0;
-    }
     if (!linked) { power = 0; return; }
 
     // ---- slingshot restarted (it re-tared itself): drop our extra offsets ----
@@ -210,23 +192,16 @@ static void text_centered(int y, const char *s, int scale, char c) {
 void wifi_draw_overlay(char *framebuffer) {
     gfx_target(framebuffer);
     gfx_set_shake(0);
-    char buf[64];
-
-    if (!wifi_ok) {
-        snprintf(buf, sizeof buf, "wifi: chip init failed");
-    } else if (!ever_linked) {
-        snprintf(buf, sizeof buf, "slingshot: waiting (wifi ch%d)", WIFI_CHANNEL);
-    } else {
-        snprintf(buf, sizeof buf, "slingshot: %d pkt/s  gap %lums  drops %d",
-                 pkt_rate, (unsigned long)worst_gap_ms, link_drops);
-    }
-    char c = (!wifi_ok || (ever_linked && !linked)) ? RED : (linked && pkt_rate < 80 ? YELLOW : WHITE);
-    gfx_text_outlined(SCREEN_W - 6 - gfx_text_width(buf, 1), 448, buf, 1, c, BLACK);
+    const char *status = !wifi_ok ? "wifi: chip init failed"
+                       : linked   ? "slingshot connected"
+                                  : "looking for slingshot";
+    char c = (!wifi_ok || (ever_linked && !linked)) ? RED : WHITE;
+    gfx_text_outlined(SCREEN_W - 6 - gfx_text_width(status, 1), 448, status, 1, c, BLACK);
 
     if (!wifi_ok) return;
     if (ever_linked && !linked) {
         text_centered(100, "SLINGSHOT DISCONNECTED", 3, RED);
-        text_centered(130, "playing with serial / wired input until it's back", 1, WHITE);
+        text_centered(130, "can play with serial input for now", 1, WHITE);
         return;
     }
     if (linked) {
@@ -247,13 +222,11 @@ bool wifi_handle_line(const char *line, char *reply, size_t reply_len) {
     if (!wifi_ok) {
         snprintf(reply, reply_len, "wifi: chip init failed\r\n");
     } else if (!linked) {
-        snprintf(reply, reply_len, "wifi: '%s' ch%d, slingshot %s (dropouts %d)\r\n",
-                 WIFI_SSID, WIFI_CHANNEL, ever_linked ? "DISCONNECTED" : "not seen yet", link_drops);
+        snprintf(reply, reply_len, "wifi: '%s' ch%d, slingshot %s\r\n",
+                 WIFI_SSID, WIFI_CHANNEL, ever_linked ? "DISCONNECTED" : "not seen yet");
     } else {
         snprintf(reply, reply_len,
-                 "wifi: %d pkt/s (want 100), longest gap %lu ms, dropouts %d\r\n"
-                 "  cell1=%ld cell2=%ld (after re-zero) power=%d%%  angle=%.1f (accel %.1f)  imu=%s\r\n",
-                 pkt_rate, (unsigned long)worst_gap_ms, link_drops,
+                 "slingshot connected: cell1=%ld cell2=%ld (after re-zero) power=%d%%  angle=%.1f (accel %.1f)  imu=%s\r\n",
                  (long)(pkt.cell1 - off1), (long)(pkt.cell2 - off2), (int)(power * 100.0f),
                  pkt.angle_deg, pkt.accel_deg, pkt.imu_ok ? "ok" : "MISSING");
     }
