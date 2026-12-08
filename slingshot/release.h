@@ -1,4 +1,4 @@
-// release.h -- "did the player let go of the slingshot?" (same rule as the tested bird_game.c)
+// release.h -- "did the player let go of the slingshot?"
 //
 // Pulled past AIM_FORCE, then the force fell below RELEASE_DROP of its recent peak within
 // RELEASE_WINDOW_US -> FIRE, with that peak as the power. Easing off slowly -> FIZZLE (no launch).

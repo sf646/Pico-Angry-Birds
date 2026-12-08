@@ -1,4 +1,3 @@
-// hx711.c -- copied from the tested slingshot.c (hx711_init / hx711_ready / hx711_read).
 #include "hx711.h"
 #include "pico/stdlib.h"
 #include "hardware/sync.h"

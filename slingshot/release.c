@@ -1,4 +1,4 @@
-// release.c -- release detection, moved out of bird_game.c (hist_push / hist_recent_peak).
+// release.c -- release detection
 #include "release.h"
 #include <string.h>
 
@@ -6,7 +6,7 @@ void release_reset(release_t *r) {
     memset(r, 0, sizeof *r);
 }
 
-// biggest power seen in the RELEASE_WINDOW_US before `now`
+// biggest power seen in the RELEASE_WINDOW_US before "now"
 static float recent_peak(const release_t *r, uint32_t now) {
     float peak = 0.0f;
     for (int i = 0; i < REL_HIST_N; i++)

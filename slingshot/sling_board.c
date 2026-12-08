@@ -1,7 +1,4 @@
 // sling_board.c - the SLINGSHOT board (GP28 jumpered to GND): reads the sensors and sends them over Wi-Fi.
-// This is the tested slingshot.c from the wireless prototype. The only changes: the HX711 and
-// MPU6050 code now come from hx711.c / imu.c, and there's a
-// buzz for popping a pig.
 //
 // WIRING
 //   Load cell 1:  DAT -> GP2  (pin 4)    SCK -> GP3  (pin 5)

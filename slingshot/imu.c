@@ -1,9 +1,9 @@
-// imu.c -- MPU6050 complementary filter, copied from the tested slingshot.c.
+// imu.c -- MPU6050 complementary filter
 //
 // Wiring:
 //   MPU6050:  SDA -> GP26 (pin 31)  SCL -> GP27 (pin 32)   VCC -> 3V3(OUT) (pin 36)   GND -> GND
 //
-// At power-up: hold the slingshot how you want a flat (0 degree) shot for ~1 s.
+// At power-up: keep the slingshot at the intended flat 0 degree mark, about 1s
 #include "imu.h"
 #include "mpu6050.h"
 
