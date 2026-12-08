@@ -357,15 +357,6 @@ static void draw_trail(const short (*pts)[2], int n) {
     for (int i = 0; i < n; i++) gfx_disc(pts[i][0], pts[i][1], (i & 1) ? 1.6f : 2.6f, WHITE);
 }
 
-// Blades of grass in front of everything standing on the ground.
-static void draw_front_grass(void) {
-    for (int x = 0; x < SCREEN_W; x++) {
-        int h = render_grass_blade(x);
-        char c = ((x >> 1) & 1) ? GREEN : MED_GREEN;
-        for (int k = 0; k < h; k++) gfx_px(x, GROUND_Y + 1 - k, c);
-    }
-}
-
 // ---------------------------------------------------------------------
 // On-screen display
 // ---------------------------------------------------------------------
@@ -523,7 +514,6 @@ void render_scene(const scene_t *s, char *framebuffer) {
         if (bird) draw_bird(bird->x, bird->y, bird->angle, bird->touched ? BIRD_OUCH : BIRD_FLYING);
     }
 
-    draw_front_grass();
     fx_draw();
 
     draw_hud(s);
