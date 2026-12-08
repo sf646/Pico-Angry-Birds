@@ -12,7 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// ---------------- tuning (shared by wired + Wi-Fi) ----------------
+// ---------------- tuning ----------------
 #define FULL_FORCE        200000.0f // load cell counts (both cells added) that = 100% power
 #define AIM_FORCE         0.06f     // above this fraction of FULL_FORCE you are "pulling"
 #define RELEASE_DROP      0.35f     // release = force falls below 35% of its recent peak...
@@ -29,7 +29,7 @@ typedef struct {
     bool     pulling;         // went above AIM_FORCE and hasn't been let go yet
 } release_t;
 
-// Forget everything (e.g. the link dropped mid-pull, or the cells were re-zeroed).
+// Forget everything (e.g. the link dropped mid-pull).
 void release_reset(release_t *r);
 
 // Feed one new load cell sample. On REL_FIRE, *fire_power = the peak power just before letting go.

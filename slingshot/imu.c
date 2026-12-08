@@ -7,10 +7,8 @@
 #include "imu.h"
 #include "mpu6050.h"
 
-#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
-#include <string.h>
 #include "pico/stdlib.h"
 #include "hardware/i2c.h"
 
@@ -123,5 +121,3 @@ bool imu_ready(void) { return imu_ok && zeroed; }
 float imu_angle_deg(void) { return comp_deg - zero_deg; }
 
 bool imu_found(void) { return imu_ok; }
-
-float imu_accel_deg(void) { return accel_deg - zero_deg; }

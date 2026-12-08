@@ -21,13 +21,11 @@
 // One packet = the slingshot's latest sensor readings. Sent 100x per second.
 typedef struct {
     uint32_t magic;        // PACKET_MAGIC, so we ignore anything that isn't ours
-    uint32_t seq;          // packet counter (goes back to 0 if the slingshot board restarts)
     uint32_t sample_seq;   // load cell sample counter: bumps every time a new HX711 reading arrives (~10x/s)
     uint32_t sample_us;    // slingshot's clock (us) when that load cell reading was taken
     int32_t  cell1;        // load cell 1, counts, tared at slingshot power-up
     int32_t  cell2;        // load cell 2, counts, tared at slingshot power-up
     float    angle_deg;    // IMU complementary-filter angle, relative to how it was held at power-up
-    float    accel_deg;    // accel-only angle (debug only)
     uint8_t  imu_ok;       // 1 if the MPU6050 answered at power-up
     uint8_t  cell1_ok;     // 1 if HX711 #1 answered at power-up
     uint8_t  cell2_ok;     // 1 if HX711 #2 answered at power-up

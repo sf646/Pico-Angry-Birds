@@ -1,6 +1,6 @@
 // sling_board.c - the SLINGSHOT board (GP28 jumpered to GND): reads the sensors and sends them over Wi-Fi.
 // This is the tested slingshot.c from the wireless prototype. The only changes: the HX711 and
-// MPU6050 code now come from hx711.c / imu.c (shared with the wired version), and there's a
+// MPU6050 code now come from hx711.c / imu.c, and there's a
 // buzz for popping a pig.
 //
 // WIRING
@@ -163,7 +163,7 @@ static void tare_cells(void) {
 typedef struct {
     uint32_t sample_seq, sample_us;
     int32_t  cell1, cell2;
-    float    comp_deg, accel_deg;
+    float    comp_deg;
 } snapshot_t;
 
 static snapshot_t shared;          // written by core 1, copied by core 0
@@ -185,7 +185,6 @@ static void core1_sensors(void) {
             imu_poll();
             uint32_t s = spin_lock_blocking(shared_lock);
             shared.comp_deg = imu_angle_deg();    // already relative to the power-up zero
-            shared.accel_deg = imu_accel_deg();
             spin_unlock(shared_lock, s);
         }
         bool fresh = false;
@@ -266,7 +265,6 @@ void run_slingshot(uint32_t *core1_stack, size_t core1_stack_bytes) {
     bool connected = false, was_connected = false, led = false;
     bool vibe_synced = false;      // have we seen the VGA board's current event_seq yet?
     uint8_t last_event_seq = 0;
-    int drops = 0;                 // times we lost the network since power-up
     int32_t rssi = 0;              // signal strength in dBm (-30 great ... -70 weak ... -85 about to drop)
     uint64_t next_rssi = 0;
 
@@ -290,8 +288,6 @@ void run_slingshot(uint32_t *core1_stack, size_t core1_stack_bytes) {
             if (connected) {
                 vibe_play(PAT_HELLO, now);                 // double tick = connected
                 cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM); // make sure power saving is still off after joining
-            } else {
-                drops++;
             }
         }
 
@@ -320,8 +316,7 @@ void run_slingshot(uint32_t *core1_stack, size_t core1_stack_bytes) {
         pkt.cell1      = snap.cell1;
         pkt.cell2      = snap.cell2;
         pkt.angle_deg  = snap.comp_deg;
-        pkt.accel_deg  = snap.accel_deg;
-        if (connected) { pkt.seq++; send_packet(&pkt); }
+        if (connected) send_packet(&pkt);
 
         // ---- LED: fast blink = searching, slow blink = connected (only touch it when it changes) ----
         bool want = connected ? ((now / 500000) & 1) : ((now / 100000) & 1);
@@ -334,12 +329,11 @@ void run_slingshot(uint32_t *core1_stack, size_t core1_stack_bytes) {
         }
         if (now >= next_print) {
             next_print = now + 100000;
-            printf("%s signal=%4lddBm drops=%d sent=%-7lu motor=%3d%% | cell1=%8ld%s cell2=%8ld%s | angle=%6.1f (accel %6.1f)%s\n",
-                   connected ? "WIFI OK  " : "searching", (long)(connected ? rssi : 0), drops,
-                   (unsigned long)pkt.seq, motor_level,
+            printf("%s signal=%4lddBm motor=%3d%% | cell1=%8ld%s cell2=%8ld%s | angle=%6.1f%s\n",
+                   connected ? "WIFI OK  " : "searching", (long)(connected ? rssi : 0), motor_level,
                    (long)snap.cell1, cell1.ok ? "" : "(MISSING)",
                    (long)snap.cell2, cell2.ok ? "" : "(MISSING)",
-                   pkt.angle_deg, pkt.accel_deg, imu_found() ? "" : " IMU MISSING");
+                   pkt.angle_deg, imu_found() ? "" : " IMU MISSING");
         }
     }
 }

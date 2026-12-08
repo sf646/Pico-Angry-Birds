@@ -15,14 +15,11 @@ void imu_poll(void);
 // true once the IMU answered and the start-up zero is done (~0.5 s after power-up)
 bool  imu_ready(void);
 
-// Tilt in degrees, relative to how the slingshot was held at power-up (or at the last `zero`).
+// Tilt in degrees, relative to how the slingshot was held at power-up.
 float imu_angle_deg(void);
 
 // true if the MPU6050 answered at start-up (even before the zero is done)
 bool  imu_found(void);
-
-// Accelerometer-only angle, same zero (debug only)
-float imu_accel_deg(void);
 
 
 #endif
