@@ -104,11 +104,12 @@ void wifi_poll(remote_input_t *out, bool game_aiming) {
     // ---- release detection, on the slingshot's own clock ----
     if (pkt.sample_seq != last_sample_seq) {   // a new load cell sample arrived
         last_sample_seq = pkt.sample_seq;
-        float fp;
-        release_event_t ev = release_feed(&rel, pkt.sample_us, power, &fp);
+        float fp, fa;
+        release_event_t ev = release_feed(&rel, pkt.sample_us, power, pkt.angle_deg, &fp, &fa);
         if (ev == REL_FIRE) {
             out->fire = true;
             out->fire_power = fp;
+            out->fire_angle = fa;
             printf("slingshot: RELEASE, power %d%%\r\n", (int)(fp * 100.0f));
         } else if (ev == REL_FIZZLE) {
             if (game_aiming) haptic_event(VIBE_FIZZLE);

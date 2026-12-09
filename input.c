@@ -12,6 +12,13 @@
 #define AIM_SIGN     1.0f    // set to -1.0f if raising the band makes the aim go DOWN
 #define MAX_AIM_DEG 85.0f
 
+// Freeze the aim when the pouch snaps on release. The load cells only update 10x/s, so the
+// release is detected up to ~0.1 s late; in that gap the aim would follow the snap.
+// Real aiming is slow; a snap moves the aim more than SNAP_DEG in one frame (1/60 s).
+#define SNAP_DEG     3.0f    // aim jump in one frame that counts as a snap, not aiming
+#define HOLD_FRAMES  15      // how long to hold the last good aim after a snap (15 = 0.25 s)
+
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -40,9 +47,23 @@ void input_poll(slingshot_input_t *out) {
 
     out->fire = s_fire;
     if (r.linked) {
-        out->power     = r.power;
-        out->angle_deg = r.imu_ok ? tilt_to_aim(r.angle_deg) : s_angle_deg;
-        if (r.fire) { out->fire = true; out->power = r.fire_power; }
+        static float last_aim, held_aim, held_power;
+        static int hold = 0;
+        float aim = r.imu_ok ? tilt_to_aim(r.angle_deg) : s_angle_deg;
+        if (fabsf(aim - last_aim) > SNAP_DEG) hold = HOLD_FRAMES;   // pouch snapped: freeze
+        last_aim = aim;
+        bool frozen = hold > 0;
+        if (frozen) hold--;
+        else { held_aim = aim; held_power = r.power; }               // normal aiming: follow live
+        out->angle_deg = held_aim;
+        out->power     = held_power;
+        if (r.fire) {
+            out->fire = true;
+            if (!frozen) {     // dots weren't frozen: use the power + angle from peak pull, not the snap
+                out->power = r.fire_power;
+                if (r.imu_ok) out->angle_deg = tilt_to_aim(r.fire_angle);
+            }                  // dots frozen: launch exactly where they point (held_aim, held_power)
+        }
     } else {
         out->power     = s_power;
         out->angle_deg = s_angle_deg;

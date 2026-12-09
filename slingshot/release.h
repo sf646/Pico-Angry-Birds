@@ -25,6 +25,7 @@ typedef enum { REL_NONE, REL_FIRE, REL_FIZZLE } release_event_t;
 typedef struct {
     uint32_t t[REL_HIST_N];   // sample times (us)
     float    p[REL_HIST_N];   // power 0..1 at those times
+    float    a[REL_HIST_N];   // IMU angle at those times
     int      head;
     bool     pulling;         // went above AIM_FORCE and hasn't been let go yet
 } release_t;
@@ -32,7 +33,9 @@ typedef struct {
 // Forget everything (e.g. the link dropped mid-pull).
 void release_reset(release_t *r);
 
-// Feed one new load cell sample. On REL_FIRE, *fire_power = the peak power just before letting go.
-release_event_t release_feed(release_t *r, uint32_t t_us, float power, float *fire_power);
+// Feed one new load cell sample (+ the IMU angle at that moment). On REL_FIRE, *fire_power and
+// *fire_angle = the power and angle at the peak just before letting go (not during the snap).
+release_event_t release_feed(release_t *r, uint32_t t_us, float power, float angle,
+                             float *fire_power, float *fire_angle);
 
 #endif

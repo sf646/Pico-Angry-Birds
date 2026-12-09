@@ -22,6 +22,7 @@ typedef struct {
     float angle_deg;     // raw IMU tilt from the slingshot (input.c applies gain / sign / limits)
     bool  fire;          // the player just let go fast
     float fire_power;    // power from just before letting go
+    float fire_angle;    // IMU tilt from just before letting go (the pouch snaps around on release)
 } remote_input_t;
 
 // Once per game frame (core 0). game_aiming = a bird is waiting in the pouch.
