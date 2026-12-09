@@ -116,6 +116,3 @@ void imu_poll(void) {
 float imu_angle_deg(void) { return comp_deg; }
 
 bool imu_found(void) { return imu_ok; }
-
-// DEBUG: raw acceleration on one axis (0 = X, 1 = Y, 2 = Z), in g
-float imu_raw_g(int axis) { return fix2float15(acceleration[axis]); }

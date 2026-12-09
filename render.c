@@ -236,53 +236,49 @@ static void draw_bird(float x, float y, float rot, bird_face_t face) {
     const float R = BIRD_RADIUS;
     const xf_t t = { x, y, cosf(rot), sinf(rot) };
 
-    // tail feathers (behind body)
-    gfx_capsule(wx(&t, -R + 2, 1), wy(&t, -R + 2, 1), wx(&t, -R - 5, -3), wy(&t, -R - 5, -3), 1.5f, OUTLINE);
-    gfx_capsule(wx(&t, -R + 2, 2), wy(&t, -R + 2, 2), wx(&t, -R - 6,  2), wy(&t, -R - 6,  2), 1.5f, OUTLINE);
-    gfx_capsule(wx(&t, -R + 2, 3), wy(&t, -R + 2, 3), wx(&t, -R - 4,  7), wy(&t, -R - 4,  7), 1.5f, OUTLINE);
+    // A chubby white rooster: red comb + wattle, brown tail fan.
+    // tail feathers fanned up behind the body: black outline, then brown on top
+    static const float tail[3][2] = { { -R - 4, -12 }, { -R - 7, -6 }, { -R - 6, 0 } };
+    for (int k = 0; k < 3; k++)
+        gfx_capsule(wx(&t, -R + 4, -1), wy(&t, -R + 4, -1), wx(&t, tail[k][0], tail[k][1]), wy(&t, tail[k][0], tail[k][1]), 3.0f, OUTLINE);
+    for (int k = 0; k < 3; k++)
+        gfx_capsule(wx(&t, -R + 4, -1), wy(&t, -R + 4, -1), wx(&t, tail[k][0], tail[k][1]), wy(&t, tail[k][0], tail[k][1]), 1.6f, DARK_ORANGE);   // closest to brown in the 16 colors
 
-    // head tuft + body outline
-    ldisc(&t, -2, -R - 1, 4.0f, OUTLINE);
-    ldisc(&t,  3, -R,     3.5f, OUTLINE);
+    // comb (three bumps on top) + body outline
+    ldisc(&t, -3, -R,     3.6f, OUTLINE);
+    ldisc(&t,  1, -R - 3, 4.2f, OUTLINE);
+    ldisc(&t,  5, -R - 1, 3.6f, OUTLINE);
     gfx_disc(x, y, R + 2, OUTLINE);
-    ldisc(&t, -2, -R - 1, 2.5f, RED);
-    ldisc(&t,  3, -R,     2.0f, RED);
+    ldisc(&t, -3, -R,     2.4f, RED);
+    ldisc(&t,  1, -R - 3, 3.0f, RED);
+    ldisc(&t,  5, -R - 1, 2.4f, RED);
 
-    // body: shaded lower right, lit upper left
-    gfx_disc(x, y, R, RED);
-    gfx_disc_blend(x, y, R, OUTLINE, 5);
-    gfx_disc(x - 1.2f, y - 1.5f, R - 1.8f, RED);
+    // body: pinkish shade on the lower right, white lit from the upper left
+    gfx_disc(x, y, R, LIGHT_PINK);
+    gfx_disc(x - 1.2f, y - 1.5f, R - 1.8f, WHITE);
 
-    // belly
-    gfx_ellipse_rot(wx(&t, 1, 6.5f), wy(&t, 1, 6.5f), 6.5f, 4.0f, t.co, t.si, LIGHT_PINK);
+    // rosy cheek
+    ldisc(&t, 5, 3, 2.2f, PINK);
 
-    // eyes
-    ldisc(&t, 2, -3, 5.0f, OUTLINE);
-    ldisc(&t, 8, -3, 4.5f, OUTLINE);
-    if (face == BIRD_BLINK) {
-        ldisc(&t, 2, -3, 4.0f, RED);
-        ldisc(&t, 8, -3, 3.5f, RED);
-        lline(&t, -1, -3, 5, -3, OUTLINE);
-        lline(&t, 6, -3, 11, -3, OUTLINE);
-    } else if (face == BIRD_OUCH) {                    // squeezed shut:  > <
-        ldisc(&t, 2, -3, 4.0f, WHITE);
-        ldisc(&t, 8, -3, 3.5f, WHITE);
-        lline(&t, 0, -5, 4, -3, OUTLINE);  lline(&t, 4, -3, 0, -1, OUTLINE);
-        lline(&t, 10, -5, 7, -3, OUTLINE); lline(&t, 7, -3, 10, -1, OUTLINE);
+    // eye: one shiny black dot (side view)
+    if (face == BIRD_BLINK) {                          // happy closed eye:  ^
+        lline(&t, 2, -2, 4, -4, OUTLINE);  lline(&t, 4, -4, 6, -2, OUTLINE);
+    } else if (face == BIRD_OUCH) {                    // squeezed shut:  >
+        lline(&t, 2, -5, 6, -3, OUTLINE);  lline(&t, 6, -3, 2, -1, OUTLINE);
     } else {
-        float look = face == BIRD_FLYING ? 1.0f : 0.0f;     // pupils forward in flight
-        ldisc(&t, 2, -3, 4.0f, WHITE);
-        ldisc(&t, 8, -3, 3.5f, WHITE);
-        ldisc(&t, 3.5f + look, -2.5f, 2.0f, OUTLINE);
-        ldisc(&t, 9.0f + look * 0.6f, -2.5f, 1.8f, OUTLINE);
+        float look = face == BIRD_FLYING ? 1.0f : 0.0f;     // eye forward in flight
+        ldisc(&t, 4 + look, -3, 2.8f, OUTLINE);
         gfx_px(gfx_round(wx(&t, 3 + look, -4)), gfx_round(wy(&t, 3 + look, -4)), WHITE);
-        gfx_px(gfx_round(wx(&t, 8 + look, -4)), gfx_round(wy(&t, 8 + look, -4)), WHITE);
     }
 
+    // wattle hanging under the beak
+    ldisc(&t, 10, 7, 2.9f, OUTLINE);
+    ldisc(&t, 10, 7, 1.8f, RED);
+
     // beak
-    ltri(&t, 7, -0.5f, 7, 7.5f, 18, 3.5f, OUTLINE);
-    ltri(&t, 8,  1.0f, 8, 6.0f, 16, 3.5f, YELLOW);
-    if (face == BIRD_FLYING) lline(&t, 9, 3.5f, 15, 3.5f, ORANGE);   // beak open a crack
+    ltri(&t, 9, -2.0f, 9, 6.0f, 17, 2.0f, OUTLINE);
+    ltri(&t, 10, -0.6f, 10, 4.6f, 15.5f, 2.0f, YELLOW);
+    if (face == BIRD_FLYING) lline(&t, 11, 2.0f, 14, 2.0f, DARK_ORANGE);   // beak open a crack
 }
 
 // ---------------------------------------------------------------------
@@ -395,7 +391,7 @@ static void star(float cx, float cy, float R, bool earned) {
 // scenery cache once (see background.c) instead of being redrawn every frame.
 void render_hud_static(void) {
     gfx_text_outlined(14, 10, "SCORE", 1, YELLOW, OUTLINE);
-    gfx_text_outlined(14, 50, "BIRDS USED", 1, WHITE, OUTLINE);
+    gfx_text_outlined(14, 50, "ROOSTERS USED", 1, WHITE, OUTLINE);
     gfx_text_outlined(14, 452, "ANGLE", 2, WHITE, OUTLINE);
     gfx_text_outlined(132, 452, "POWER", 2, WHITE, OUTLINE);
     gfx_rect(HUD_BAR_X - 2, HUD_BAR_Y - 2, HUD_BAR_X + HUD_BAR_W + 1, HUD_BAR_Y + HUD_BAR_H + 1, OUTLINE);
@@ -426,7 +422,7 @@ static void draw_hud(const scene_t *s) {
     snprintf(buf, sizeof buf, "%d", s->score);
     gfx_text_outlined(14, 22, buf, 3, WHITE, OUTLINE);
     snprintf(buf, sizeof buf, "%d", s->shots);
-    gfx_text_outlined(80, 50, buf, 1, WHITE, OUTLINE);
+    gfx_text_outlined(14 + gfx_text_width("ROOSTERS USED ", 1), 50, buf, 1, WHITE, OUTLINE);   // right after the label
 
     for (int i = 0; i < s->pigs_left && i < 10; i++) pig_icon((float)(SCREEN_W - 20 - i * 22), 22.0f);
 
@@ -450,7 +446,7 @@ static void draw_level_clear(const scene_t *s) {
     if (s->clear_frames < 50) return;           // let the last pop play out first
 
     // plain panel, no animation
-    const int w = 340, h = 190, x0 = (SCREEN_W - w) / 2, y0 = 110;
+    const int w = 340, h = 172, x0 = (SCREEN_W - w) / 2, y0 = 110;
     int x1 = x0 + w - 1, y1 = y0 + h - 1;
 
     round_rect(x0 - 3, y0 - 3, x1 + 3, y1 + 3, 14, OUTLINE);
@@ -466,10 +462,8 @@ static void draw_level_clear(const scene_t *s) {
     char buf[48];
     snprintf(buf, sizeof buf, "SCORE %d", s->score);
     gfx_text_outlined(SCREEN_W / 2 - gfx_text_width(buf, 2) / 2, y0 + 122, buf, 2, WHITE, OUTLINE);
-    snprintf(buf, sizeof buf, "BIRDS USED %d", s->shots);
+    snprintf(buf, sizeof buf, "ROOSTERS USED %d", s->shots);
     gfx_text_outlined(SCREEN_W / 2 - gfx_text_width(buf, 1) / 2, y0 + 146, buf, 1, CYAN, OUTLINE);
-    const char *hint = "type  reset  to play again";
-    gfx_text(SCREEN_W / 2 - gfx_text_width(hint, 1) / 2, y0 + 166, hint, 1, WHITE);
 }
 
 // ---------------------------------------------------------------------

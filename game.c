@@ -187,6 +187,7 @@ void game_begin_frame(const slingshot_input_t *in) {
                 fx_bird_poof(b->x, b->y);
                 sfx_play(SFX_POOF, 80);
                 b->alive = false;
+                world_wake_all(&world);        // anything resting on the bird should fall, not float
             }
             bird_idx = -1;
             trail_count = 0;
