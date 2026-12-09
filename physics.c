@@ -645,7 +645,7 @@ void world_step(world_t *w, float dt) {
         if (!o->alive) continue;
         if (o->x < -OFFSCREEN_PAD || o->x > SCREEN_W + OFFSCREEN_PAD) {
             if (o->mat == MAT_PIG) destroy(w, o);   // knocked off screen counts
-            else o->alive = false;
+            else { o->alive = false; world_wake_all(w); }   // wake anything it was holding up
             continue;
         }
         if (!o->awake || o->mat == MAT_BIRD) continue;
