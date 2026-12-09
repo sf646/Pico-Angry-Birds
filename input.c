@@ -7,7 +7,8 @@
 #include "wifi.h"
 
 // Aim from the slingshot's IMU (same as bird_game.c)
-#define AIM_GAIN     1.0f    // aim degrees per degree of tilt (2.0 = only need to tilt half as far)
+#define AIM_GAIN     1.8f    // aim degrees per degree of tilt. The pouch only tilts ~47 deg at the
+                             // bottom of a full pull, so 1.8 stretches that to the full 0-85 range.
 #define AIM_SIGN     1.0f    // set to -1.0f if raising the band makes the aim go DOWN
 #define MAX_AIM_DEG 85.0f
 

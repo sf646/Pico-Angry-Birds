@@ -3,7 +3,7 @@
 // Wiring:
 //   MPU6050:  SDA -> GP26 (pin 31)  SCL -> GP27 (pin 32)   VCC -> 3V3(OUT) (pin 36)   GND -> GND
 //
-// At power-up: keep the slingshot at the intended flat 0 degree mark, about 1s
+// 0 degrees = pouch held level (gravity straight along -Y). No calibration needed at power-up.
 #include "imu.h"
 #include "mpu6050.h"
 
@@ -14,26 +14,28 @@
 
 // ---------------- settings ----------------
 #define GYRO_SIGN      -1.0f   // sign of gyro X vs. the accel angle; flip if the angle lags/fights when you move it
-#define ZERO_AFTER_US  500000  // let the filter settle this long after start-up, then call that 0 degrees
-// Filter time constants. slingshot.c ran at 1 kHz with these per-update factors:
-//   accel low-pass 0.0625 per 1 ms   -> ~15 ms time constant
-//   complementary  0.99   per 1 ms   -> ~100 ms time constant
+// Filter time constants:
+//   ACCEL_TAU_S: low-pass on the accelerometer (smooths out jitter)
+//   COMP_TAU_S:  how long the filter trusts the gyro before the accelerometer pulls it back.
+//                The accelerometer can't tell gravity from your hand moving the slingshot, so
+//                moving it along a curve makes the accel angle wrong for a moment. Bigger = trust
+//                the gyro longer, so that motion barely shows up. Too big = slow to fix gyro drift.
+//                (was 0.1 s; try 0.3 to 1.0 s)
 #define ACCEL_TAU_S    0.0155f
-#define COMP_TAU_S     0.0995f
+#define COMP_TAU_S     0.5f
 // ------------------------------------------
 
 static bool  imu_ok = false;
 static fix15 acceleration[3], gyro[3];
-// The band swings the IMU around its X axis, so only Y and Z matter:
-//   accel angle = atan2(z, y)  (where gravity points in the Y-Z plane, degrees)
+// The IMU rides in the pouch. Measured: at rest gravity is on Y (gY = -1); pulling the pouch
+// down along its curve tips it around the X axis, so gravity moves from Y into Z
+// (bottom of the pull: gY = -0.77, gZ = -0.82, about 47 degrees of tilt). X stays ~0.
+//   accel angle = atan2(-z, -y)  (0 when level, ~47 at the bottom of the pull)
 //   gyro        = rotation rate around X
 static float filt_ay = 0, filt_az = 0;   // low-passed Y and Z acceleration (g)
 static float accel_deg = 0;              // angle from the accelerometer alone (noisy, no drift)
 static float comp_deg = 0;               // complementary filter output (smooth, no drift)
-static float zero_deg = 0;               // comp_deg that counts as 0 degrees
-static bool  zeroed = false;
-static uint32_t start_us, last_us;
-static bool  started = false;
+static uint32_t last_us;
 
 static int imu_who_am_i(void) {
     uint8_t reg = 0x75, val = 0;
@@ -80,17 +82,14 @@ void imu_init(void) {
     mpu6050_read_raw(acceleration, gyro);
     filt_ay = fix2float15(acceleration[1]);
     filt_az = fix2float15(acceleration[2]);
-    accel_deg = comp_deg = atan2f(filt_az, filt_ay) * 180.0f / (float)M_PI;
+    accel_deg = comp_deg = atan2f(-filt_az, -filt_ay) * 180.0f / (float)M_PI;
+    last_us = time_us_32();
     imu_ok = true;
 }
 
 void imu_poll(void) {
     if (!imu_ok) return;
     uint32_t now = time_us_32();
-    if (!started) {              // the settle-then-zero timer starts at the first update
-        started = true;
-        start_us = last_us = now;
-    }
     float dt = (now - last_us) * 1e-6f;
     last_us = now;
 
@@ -98,7 +97,7 @@ void imu_poll(void) {
     float a = dt / (ACCEL_TAU_S + dt);
     filt_ay += (fix2float15(acceleration[1]) - filt_ay) * a;
     filt_az += (fix2float15(acceleration[2]) - filt_az) * a;
-    accel_deg = atan2f(filt_az, filt_ay) * 180.0f / (float)M_PI;
+    accel_deg = atan2f(-filt_az, -filt_ay) * 180.0f / (float)M_PI;
 
     float gyro_delta = GYRO_SIGN * fix2float15(gyro[0]) * dt;   // gyro X (deg/s) * dt
 
@@ -109,15 +108,14 @@ void imu_poll(void) {
     float k = COMP_TAU_S / (COMP_TAU_S + dt);
     comp_deg = k * (comp_deg + gyro_delta) + (1.0f - k) * accel_deg;
 
-    if (!zeroed && now - start_us >= ZERO_AFTER_US) {
-        zero_deg = comp_deg;     // how it's held right now = 0 degrees
-        zeroed = true;
-        printf("IMU: angle zero = %.1f deg\r\n", zero_deg);
-    }
+    // keep the output in -180..180 (a fast spin, like the pouch snapping on release, can push it a full turn off)
+    if (comp_deg > 180.0f)  comp_deg -= 360.0f;
+    if (comp_deg < -180.0f) comp_deg += 360.0f;
 }
 
-bool imu_ready(void) { return imu_ok && zeroed; }
-
-float imu_angle_deg(void) { return comp_deg - zero_deg; }
+float imu_angle_deg(void) { return comp_deg; }
 
 bool imu_found(void) { return imu_ok; }
+
+// DEBUG: raw acceleration on one axis (0 = X, 1 = Y, 2 = Z), in g
+float imu_raw_g(int axis) { return fix2float15(acceleration[axis]); }
