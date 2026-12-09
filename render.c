@@ -446,7 +446,7 @@ static void draw_level_clear(const scene_t *s) {
     if (s->clear_frames < 50) return;           // let the last pop play out first
 
     // plain panel, no animation
-    const int w = 340, h = 190, x0 = (SCREEN_W - w) / 2, y0 = 110;
+    const int w = 340, h = 172, x0 = (SCREEN_W - w) / 2, y0 = 110;
     int x1 = x0 + w - 1, y1 = y0 + h - 1;
 
     round_rect(x0 - 3, y0 - 3, x1 + 3, y1 + 3, 14, OUTLINE);
@@ -464,8 +464,6 @@ static void draw_level_clear(const scene_t *s) {
     gfx_text_outlined(SCREEN_W / 2 - gfx_text_width(buf, 2) / 2, y0 + 122, buf, 2, WHITE, OUTLINE);
     snprintf(buf, sizeof buf, "ROOSTERS USED %d", s->shots);
     gfx_text_outlined(SCREEN_W / 2 - gfx_text_width(buf, 1) / 2, y0 + 146, buf, 1, CYAN, OUTLINE);
-    const char *hint = "type  reset  to play again";
-    gfx_text(SCREEN_W / 2 - gfx_text_width(hint, 1) / 2, y0 + 166, hint, 1, WHITE);
 }
 
 // ---------------------------------------------------------------------
