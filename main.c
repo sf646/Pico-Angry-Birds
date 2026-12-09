@@ -150,7 +150,7 @@ int main() {
 
     sem_init(&step_sem, 0, 1);
     multicore_reset_core1();
-    multicore_launch_core1_with_stack(core1_main, core1_stack, sizeof core1_stack);
+    multicore_launch_core1_with_stxack(core1_main, core1_stack, sizeof core1_stack);
 
     pt_add_thread(protothread_serial);
     pt_add_thread(protothread_game);
