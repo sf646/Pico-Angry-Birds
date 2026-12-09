@@ -160,7 +160,8 @@ static void tare_cells(void) {
 typedef struct {
     uint32_t sample_seq, sample_us;
     int32_t  cell1, cell2;
-    float    comp_deg;} snapshot_t;
+    float    comp_deg;
+} snapshot_t;
 
 static snapshot_t shared;          // written by core 1, copied by core 0
 static spin_lock_t *shared_lock;   // so core 0 never copies a half-updated snapshot
@@ -180,7 +181,8 @@ static void core1_sensors(void) {
             next_imu_us = now + 1000;             // 1 kHz, like slingshot.c
             imu_poll();
             uint32_t s = spin_lock_blocking(shared_lock);
-            shared.comp_deg = imu_angle_deg();    // 0 = pouch level            spin_unlock(shared_lock, s);
+            shared.comp_deg = imu_angle_deg();    // 0 = pouch level
+            spin_unlock(shared_lock, s);
         }
         bool fresh = false;
         if (cell1.ok && hx711_ready(&cell1.hx)) { cell1.latest = hx711_read(&cell1.hx) - cell1.offset; fresh = true; }
