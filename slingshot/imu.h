@@ -18,8 +18,5 @@ float imu_angle_deg(void);
 // true if the MPU6050 answered at start-up
 bool  imu_found(void);
 
-// DEBUG: raw acceleration on one axis (0 = X, 1 = Y, 2 = Z), in g
-float imu_raw_g(int axis);
-
 
 #endif

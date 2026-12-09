@@ -160,9 +160,7 @@ static void tare_cells(void) {
 typedef struct {
     uint32_t sample_seq, sample_us;
     int32_t  cell1, cell2;
-    float    comp_deg;
-    float    g[3];        // DEBUG: raw accel X/Y/Z (g)
-} snapshot_t;
+    float    comp_deg;} snapshot_t;
 
 static snapshot_t shared;          // written by core 1, copied by core 0
 static spin_lock_t *shared_lock;   // so core 0 never copies a half-updated snapshot
@@ -182,9 +180,7 @@ static void core1_sensors(void) {
             next_imu_us = now + 1000;             // 1 kHz, like slingshot.c
             imu_poll();
             uint32_t s = spin_lock_blocking(shared_lock);
-            shared.comp_deg = imu_angle_deg();    // 0 = pouch level
-            for (int i = 0; i < 3; i++) shared.g[i] = imu_raw_g(i);   // DEBUG
-            spin_unlock(shared_lock, s);
+            shared.comp_deg = imu_angle_deg();    // 0 = pouch level            spin_unlock(shared_lock, s);
         }
         bool fresh = false;
         if (cell1.ok && hx711_ready(&cell1.hx)) { cell1.latest = hx711_read(&cell1.hx) - cell1.offset; fresh = true; }
@@ -325,11 +321,11 @@ void run_slingshot(uint32_t *core1_stack, size_t core1_stack_bytes) {
         }
         if (now >= next_print) {
             next_print = now + 100000;
-            printf("%s signal=%4lddBm motor=%3d%% | cell1=%8ld%s cell2=%8ld%s | angle=%6.1f  gX=%5.2f gY=%5.2f gZ=%5.2f%s\n",
+            printf("%s signal=%4lddBm motor=%3d%% | cell1=%8ld%s cell2=%8ld%s | angle=%6.1f%s\n",
                    connected ? "WIFI OK  " : "searching", (long)(connected ? rssi : 0), motor_level,
                    (long)snap.cell1, cell1.ok ? "" : "(MISSING)",
                    (long)snap.cell2, cell2.ok ? "" : "(MISSING)",
-                   pkt.angle_deg, snap.g[0], snap.g[1], snap.g[2], imu_found() ? "" : " IMU MISSING");
+                   pkt.angle_deg, imu_found() ? "" : " IMU MISSING");
         }
     }
 }
